@@ -36,6 +36,8 @@ elif compiler.has_link_argument('-lstdc++fs')
     cpp_link_args += ['-lstdc++fs']
 endif
 
+add_project_arguments('-DGDK_DISABLE_DEPRECATED', '-DGTK_DISABLE_DEPRECATED', language: 'cpp')
+
 git = find_program('git', native: true, required: false)
 
 if not git.found()
