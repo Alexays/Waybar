@@ -6,27 +6,25 @@
 #include <sys/epoll.h>
 #include <unistd.h>
 
-#include <algorithm>
 #include <chrono>
-#include <memory>
 
 #include "util/backend_common.hpp"
 #include "util/backlight_backend.hpp"
 
 waybar::modules::Backlight::Backlight(const std::string& id, const Json::Value& config)
     : ALabel(config, "backlight", id, "{percent}%", 2),
-      preferred_device_(config["device"].isString() ? config["device"].asString() : ""),
-      backend(interval_, [this] { dp.emit(); }) {
+      backend_(interval_, config["device"].isString() ? config["device"].asString() : "",
+               [this] { dp.emit(); }) {
   // Set up scroll handler
   event_box_.add_events(Gdk::SCROLL_MASK | Gdk::SMOOTH_SCROLL_MASK);
   event_box_.signal_scroll_event().connect(sigc::mem_fun(*this, &Backlight::handleScroll));
 }
 
 auto waybar::modules::Backlight::update() -> void {
-  GET_BEST_DEVICE(best, backend, preferred_device_);
+  const auto best = backend_.get_best_device();
 
-  const auto previous_best_device = backend.get_previous_best_device();
-  if (best != nullptr) {
+  const auto previous_best_device = backend_.get_previous_best_device();
+  if (best) {
     if (previous_best_device != nullptr && *previous_best_device == *best &&
         !previous_format_.empty() && previous_format_ == format_) {
       return;
@@ -66,7 +64,7 @@ auto waybar::modules::Backlight::update() -> void {
     }
     label_.set_markup("");
   }
-  backend.set_previous_best_device(best);
+  backend_.set_previous_best_device(best ? &*best : nullptr);
   previous_format_ = format_;
   ALabel::update();
 }
@@ -78,7 +76,7 @@ bool waybar::modules::Backlight::handleScroll(GdkEventScroll* e) {
   }
 
   // Fail fast if the proxy could not be initialized
-  if (!backend.is_login_proxy_initialized()) {
+  if (!backend_.is_login_proxy_initialized()) {
     return true;
   }
 
@@ -118,7 +116,7 @@ bool waybar::modules::Backlight::handleScroll(GdkEventScroll* e) {
   if (config_["min-brightness"].isDouble()) {
     min_brightness = config_["min-brightness"].asDouble();
   }
-  backend.set_brightness(preferred_device_, ct, step, min_brightness);
+  backend_.set_brightness(ct, step, min_brightness);
 
   return true;
 }

@@ -17,7 +17,6 @@ class BacklightSlider : public ASlider {
 
  private:
   std::chrono::milliseconds interval_;
-  std::string preferred_device_;
   util::BacklightBackend backend;
 };
 
