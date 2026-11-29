@@ -314,14 +314,28 @@ usually proportional-width digits. If your font supports it, add
 font) to use fixed-width numbers.
 
 The following classes are used only inside the *{calendar}* tooltip. Their
-foreground *color* is read and applied to the corresponding calendar cells in
-the tooltip markup:
+foreground *color* is read and applied to the calendar cells whose *format*
+marks them with the matching *class* attribute, written with single quotes:
 
-- *.calendar-today*: The current day
-- *.calendar-days*: The day numbers
-- *.calendar-weeks*: The week numbers
-- *.calendar-weekdays*: The weekday header (Su, Mo, ...)
-- *.calendar-months*: The month header (January, February, ...)
+- *.calendar-today*: The current day, *class='today'*
+- *.calendar-days*: The day numbers, *class='days'*
+- *.calendar-weeks*: The week numbers, *class='weeks'*
+- *.calendar-weekdays*: The weekday header (Su, Mo, ...), *class='weekdays'*
+- *.calendar-months*: The month header (January, February, ...), *class='months'*
+
+The default formats carry no class, so these styles have no effect until the
+*calendar* *format* uses them, for example:
+
+```
+"calendar": {
+	"format": {
+		"days":  "<span class='days'>{}</span>",
+		"today": "<span class='today'><b>{}</b></span>"
+	}
+}
+```
+
+with *.calendar-days { color: #ecc6d9; }* in the style sheet.
 
 # Troubleshooting
 
