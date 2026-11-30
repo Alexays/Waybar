@@ -2,8 +2,8 @@
 
 namespace waybar::modules::niri {
 
-std::string getWorkspaceIcon(const std::string& value, const Json::Value& workspace,
-                             const Json::Value& icons) {
+std::string get_workspace_icon(const std::string& value, const Json::Value& workspace,
+                               const Json::Value& icons) {
   if (!icons) return value;
 
   if (workspace["is_urgent"].asBool() && icons["urgent"]) return icons["urgent"].asString();

@@ -300,7 +300,7 @@ std::string Workspaces::getWindowsRepresentation(const Json::Value& ws) {
 // --- End New Helper Functions ---
 
 std::string Workspaces::getIcon(const std::string& value, const Json::Value& ws) const {
-  return getWorkspaceIcon(value, ws, config_["format-icons"]);
+  return get_workspace_icon(value, ws, config_["format-icons"]);
 }
 
 bool Workspaces::isWorkspaceIgnored(const std::string& name) {

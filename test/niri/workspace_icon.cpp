@@ -6,7 +6,7 @@
 
 #include "modules/niri/workspace_icon.hpp"
 
-using waybar::modules::niri::getWorkspaceIcon;
+using waybar::modules::niri::get_workspace_icon;
 
 namespace {
 
@@ -38,7 +38,7 @@ TEST_CASE("focused icon takes precedence over active icon", "[niri][workspace_ic
   workspace["is_focused"] = true;
   workspace["is_active"] = true;
 
-  REQUIRE(getWorkspaceIcon("value", workspace, icons) == "F");
+  REQUIRE(get_workspace_icon("value", workspace, icons) == "F");
 }
 
 TEST_CASE("urgent icon takes precedence over focused and active icons", "[niri][workspace_icon]") {
@@ -48,7 +48,7 @@ TEST_CASE("urgent icon takes precedence over focused and active icons", "[niri][
   workspace["is_focused"] = true;
   workspace["is_active"] = true;
 
-  REQUIRE(getWorkspaceIcon("value", workspace, icons) == "U");
+  REQUIRE(get_workspace_icon("value", workspace, icons) == "U");
 }
 
 TEST_CASE("active icon is used for a workspace active on its output", "[niri][workspace_icon]") {
@@ -56,7 +56,7 @@ TEST_CASE("active icon is used for a workspace active on its output", "[niri][wo
   auto workspace = makeWorkspace();
   workspace["is_active"] = true;
 
-  REQUIRE(getWorkspaceIcon("value", workspace, icons) == "A");
+  REQUIRE(get_workspace_icon("value", workspace, icons) == "A");
 }
 
 TEST_CASE("empty icon is used before fallback icons", "[niri][workspace_icon]") {
@@ -64,5 +64,5 @@ TEST_CASE("empty icon is used before fallback icons", "[niri][workspace_icon]") 
   auto workspace = makeWorkspace();
   workspace["active_window_id"] = Json::Value::nullRef;
 
-  REQUIRE(getWorkspaceIcon("value", workspace, icons) == "E");
+  REQUIRE(get_workspace_icon("value", workspace, icons) == "E");
 }
