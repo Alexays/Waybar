@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cctype>
 
+#include "modules/niri/workspace_icon.hpp"
 #include "util/rewrite_string.hpp"  // Needed for rewrite logic
 #include "util/string.hpp"
 
@@ -299,25 +300,7 @@ std::string Workspaces::getWindowsRepresentation(const Json::Value& ws) {
 // --- End New Helper Functions ---
 
 std::string Workspaces::getIcon(const std::string& value, const Json::Value& ws) const {
-  const auto& icons = config_["format-icons"];
-  if (!icons) return value;
-
-  if (ws["is_urgent"].asBool() && icons["urgent"]) return icons["urgent"].asString();
-  if (ws["is_active"].asBool() && icons["active"]) return icons["active"].asString();
-  if (ws["is_focused"].asBool() && icons["focused"]) return icons["focused"].asString();
-  if (ws["active_window_id"].isNull() && icons["empty"]) return icons["empty"].asString();
-
-  if (ws["name"]) {
-    const auto& name = ws["name"].asString();
-    if (icons[name]) return icons[name].asString();
-  }
-
-  const auto idx = ws["idx"].asString();
-  if (icons[idx]) return icons[idx].asString();
-
-  if (icons["default"]) return icons["default"].asString();
-
-  return value;
+  return getWorkspaceIcon(value, ws, config_["format-icons"]);
 }
 
 bool Workspaces::isWorkspaceIgnored(const std::string& name) {
