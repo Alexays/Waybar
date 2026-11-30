@@ -150,13 +150,14 @@ as defined by niri.
 
 # ICONS
 
-Additional to workspace name matching, the following *format-icons* can be set.
+In addition to workspace name and index matching, the following *format-icons* can be set.
+When multiple states apply, the first matching entry in this order is used.
 
-- *default*: Will be shown, when no string matches are found.
+- *urgent*: Will be shown, when workspace has urgent windows.
 - *focused*: Will be shown, when workspace is focused.
 - *active*: Will be shown, when workspace is active on its output.
-- *urgent*: Will be shown, when workspace has urgent windows.
 - *empty*: Will be shown, when workspace is empty.
+- *default*: Will be shown, when no string matches are found.
 
 # EXAMPLES
 
