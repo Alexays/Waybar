@@ -123,6 +123,19 @@ pacman -S --asdeps \
 ```
 </details>
 
+<details>
+<summary><b>Install dependencies — openSUSE</b></summary>
+
+```bash
+sudo zypper install \
+  clang-tools fmt-devel gobject-introspection gobject-introspection-devel \
+  gtk3-devel gtkmm3-devel jsoncpp-devel libdbusmenu-gtk3-devel \
+  libevdev-devel libinput-devel libmpdclient-devel libnl3-devel \
+  libpulse-devel libsigc++2-devel libxkbregistry-devel scdoc spdlog-devel \
+  upower wayland-devel
+```
+</details>
+
 ## Contributing
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). The style
