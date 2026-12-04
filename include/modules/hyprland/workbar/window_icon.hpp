@@ -7,6 +7,8 @@
 
 namespace waybar::modules::hyprland::workbar {
 
+class Widget;
+
 class WindowIcon : public Gtk::Button {
  public:
   explicit WindowIcon(const WindowState& window);
@@ -20,6 +22,7 @@ class WindowIcon : public Gtk::Button {
 
  private:
   void focusWindow();
+  ::waybar::modules::hyprland::workbar::Widget* workbarWidget();
   Gtk::Image image_;
   WindowState window_;
 

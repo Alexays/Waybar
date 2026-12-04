@@ -20,6 +20,43 @@
 
 namespace waybar::modules::hyprland {
 
+namespace {
+
+// Quote values before embedding them in a Lua expression sent over Hyprland IPC.
+std::string luaQuote(const std::string& value) {
+  std::string quoted = "\"";
+  for (const char ch : value) {
+    switch (ch) {
+      case '\\':
+        quoted += "\\\\";
+        break;
+      case '"':
+        quoted += "\\\"";
+        break;
+      case '\n':
+        quoted += "\\n";
+        break;
+      case '\r':
+        quoted += "\\r";
+        break;
+      case '\t':
+        quoted += "\\t";
+        break;
+      default:
+        quoted += ch;
+        break;
+    }
+  }
+  quoted += '"';
+  return quoted;
+}
+
+std::string windowSelector(const std::string& value) {
+  return value.starts_with("address:") ? value : "address:" + value;
+}
+
+}  // namespace
+
 std::filesystem::path IPC::socketFolder_;
 std::optional<bool> IPC::s_luaProtocolDetected_;
 
@@ -325,24 +362,84 @@ std::string IPC::buildLuaDispatch(const std::string& dispatcher, const std::stri
   // Old format:  dispatch togglespecialworkspace name
   // New format:  /dispatch hl.dsp.workspace.toggle_special("name")
 
-  if (dispatcher == "workspace") {
-    return "/dispatch hl.dsp.focus({ workspace = \"" + arg + "\" })";
-  }
   if (dispatcher == "focusworkspaceoncurrentmonitor") {
-    return "/dispatch hl.dsp.focus({ workspace = \"" + arg + "\", monitor = \"current\" })";
+    return "/dispatch hl.dsp.focus({ workspace = " + luaQuote(arg) + ", on_current_monitor = true })";
+  }
+  if (dispatcher == "workspace") {
+    return "/dispatch hl.dsp.focus({ workspace = " + luaQuote(arg) + " })";
+  }
+  if (dispatcher == "smartworkspace") {
+    size_t consumed = 0;
+    int workspaceId = 0;
+    try {
+      workspaceId = std::stoi(arg, &consumed);
+    } catch (const std::exception&) {
+      spdlog::warn("Hyprland IPC: invalid workspace id for smartworkspace: {}", arg);
+      return "/dispatch hl.dsp.no_op()";
+    }
+    if (consumed != arg.size()) {
+      spdlog::warn("Hyprland IPC: invalid workspace id for smartworkspace: {}", arg);
+      return "/dispatch hl.dsp.no_op()";
+    }
+
+    const auto workspace = std::to_string(workspaceId);
+    return "/dispatch (function() "
+           "local ws = hl.get_workspace(" + workspace + "); "
+           "if ws ~= nil and ws.visible and ws.monitor ~= nil then "
+           "return hl.dsp.focus({ monitor = ws.monitor }) end; "
+           "return hl.dsp.focus({ workspace = " + workspace + ", on_current_monitor = true }) "
+           "end)()";
+  }
+  if (dispatcher == "focuswindow" || dispatcher == "closewindow") {
+    const auto selector = luaQuote(windowSelector(arg));
+    const auto action = dispatcher == "focuswindow"
+                            ? "hl.dsp.focus({ window = w })"
+                            : "hl.dsp.window.close({ window = w })";
+    return "/dispatch (function() local w = hl.get_window(" + selector + "); "
+           "if w ~= nil then return " + action + " end; "
+           "return hl.dsp.no_op() end)()";
+  }
+  if (dispatcher == "movetoworkspacesilent" || dispatcher == "movetoworkspace") {
+    const auto separator = arg.find(",address:");
+    if (separator == std::string::npos) {
+      spdlog::warn("Hyprland IPC: malformed {} payload: {}", dispatcher, arg);
+      return "/dispatch hl.dsp.no_op()";
+    }
+
+    const auto workspaceText = arg.substr(0, separator);
+    size_t consumed = 0;
+    int workspaceId = 0;
+    try {
+      workspaceId = std::stoi(workspaceText, &consumed);
+    } catch (const std::exception&) {
+      spdlog::warn("Hyprland IPC: invalid workspace id in {} payload: {}", dispatcher, arg);
+      return "/dispatch hl.dsp.no_op()";
+    }
+    if (consumed != workspaceText.size()) {
+      spdlog::warn("Hyprland IPC: invalid workspace id in {} payload: {}", dispatcher, arg);
+      return "/dispatch hl.dsp.no_op()";
+    }
+
+    const auto workspace = std::to_string(workspaceId);
+    const auto selector = luaQuote(arg.substr(separator + 1));
+    const auto follow = dispatcher == "movetoworkspace" ? "true" : "false";
+    return "/dispatch (function() local w = hl.get_window(" + selector + "); "
+           "if w ~= nil then return hl.dsp.window.move({ workspace = " + workspace +
+           ", follow = " + follow + ", window = w }) end; "
+           "return hl.dsp.no_op() end)()";
   }
   if (dispatcher == "togglespecialworkspace") {
     if (arg.empty()) {
       return "/dispatch hl.dsp.workspace.toggle_special()";
     }
-    return "/dispatch hl.dsp.workspace.toggle_special(\"" + arg + "\")";
+    return "/dispatch hl.dsp.workspace.toggle_special(" + luaQuote(arg) + ")";
   }
 
   // Fallback for any other dispatcher: try the old format wrapped in dispatch().
   // This may not work for all dispatchers, but it's a reasonable default.
   spdlog::warn("Hyprland IPC: unknown dispatcher '{}' in Lua mode, attempting generic format",
                dispatcher);
-  return "/dispatch hl.dsp." + dispatcher + "(\"" + arg + "\")";
+  return "/dispatch hl.dsp." + dispatcher + "(" + luaQuote(arg) + ")";
 }
 
 std::string IPC::dispatch(const std::string& dispatcher, const std::string& arg) {
@@ -350,7 +447,11 @@ std::string IPC::dispatch(const std::string& dispatcher, const std::string& arg)
     return getSocket1Reply(buildLuaDispatch(dispatcher, arg));
   }
   // Legacy format: "dispatch <dispatcher> <arg>"
-  std::string cmd = "dispatch " + dispatcher;
+  // smartworkspace is a Waybar helper alias; use the closest legacy dispatcher
+  // when running against a pre-Lua Hyprland.
+  const auto legacyDispatcher =
+      dispatcher == "smartworkspace" ? "focusworkspaceoncurrentmonitor" : dispatcher;
+  std::string cmd = "dispatch " + legacyDispatcher;
   if (!arg.empty()) {
     cmd += " " + arg;
   }

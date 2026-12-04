@@ -114,16 +114,12 @@ void Widget::beginDrag(const WindowState& window) {
 }
 
 void Widget::updateDrag(double x, double y) {
-  static int count = 0;
-
   if (!dragging_) {
     return;
   }
 
-  int wx, wy;
-  get_window()->get_origin(wx, wy);
-
-  auto* ws = workspaceAt(x - wx, y - wy);
+  // x and y are already relative to this Workbar widget.
+  auto* ws = workspaceAt(static_cast<int>(x), static_cast<int>(y));
 
   if (ws != hovered_workspace_) {
     hovered_workspace_ = ws;

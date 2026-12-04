@@ -27,22 +27,7 @@ WorkspaceNumber::WorkspaceNumber(int workspace_id) {
                                              const Gtk::SelectionData&, guint, guint) {});
 
   signal_clicked().connect([this]() {
-    auto monitors = IPC::inst().getSocket1JsonReply("monitors");
-
-    bool visible = false;
-
-    for (const auto& monitor : monitors) {
-      if (monitor["activeWorkspace"]["id"].asInt() == workspace_id_) {
-        visible = true;
-        break;
-      }
-    }
-
-    if (visible) {
-      IPC::dispatch("workspace", std::to_string(workspace_id_));
-    } else {
-      IPC::dispatch("focusworkspaceoncurrentmonitor", std::to_string(workspace_id_));
-    }
+    IPC::dispatch("smartworkspace", std::to_string(workspace_id_));
   });
 }
 

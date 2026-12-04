@@ -11,17 +11,25 @@
 #include "modules/hyprland/workbar/drag_state.hpp"
 #include "modules/hyprland/workbar/widget.hpp"
 
-using WorkbarWidget = waybar::modules::hyprland::workbar::Widget;
-
 namespace waybar::modules::hyprland::workbar {
 
-void WindowIcon::focusWindow() {
-  if (window_.workspace_visible) {
-    IPC::dispatch("workspace", std::to_string(window_.workspace_id));
-  } else {
-    IPC::dispatch("focusworkspaceoncurrentmonitor", std::to_string(window_.workspace_id));
+::waybar::modules::hyprland::workbar::Widget* WindowIcon::workbarWidget() {
+  Gtk::Container* parent = get_parent();
+
+  while (parent != nullptr) {
+    if (auto* widget =
+            dynamic_cast<::waybar::modules::hyprland::workbar::Widget*>(parent)) {
+      return widget;
+    }
+
+    parent = parent->get_parent();
   }
 
+  return nullptr;
+}
+
+void WindowIcon::focusWindow() {
+  IPC::dispatch("smartworkspace", std::to_string(window_.workspace_id));
   IPC::dispatch("focuswindow", "address:" + window_.address);
 }
 
@@ -30,7 +38,8 @@ WindowIcon::WindowIcon(const WindowState& window) {
 
   get_style_context()->add_class("window-icon");
 
-  add_events(Gdk::BUTTON_PRESS_MASK | Gdk::BUTTON_RELEASE_MASK | Gdk::POINTER_MOTION_MASK);
+  add_events(Gdk::BUTTON_PRESS_MASK | Gdk::BUTTON_RELEASE_MASK | Gdk::POINTER_MOTION_MASK |
+             Gdk::BUTTON1_MOTION_MASK);
 
   signal_clicked().connect([this]() { focusWindow(); });
 
@@ -90,8 +99,7 @@ bool WindowIcon::on_motion_notify_event(GdkEventMotion* event) {
     if (dx * dx + dy * dy > 36) {
       dragging_ = true;
 
-      auto* widget = WorkbarWidget::instance();
-
+      auto* widget = workbarWidget();
       if (widget) {
         widget->beginDrag(window_);
       }
@@ -100,10 +108,19 @@ bool WindowIcon::on_motion_notify_event(GdkEventMotion* event) {
 
   // <-- ADD THIS NEW BLOCK
   if (dragging_) {
-    auto* widget = WorkbarWidget::instance();
-
+    auto* widget = workbarWidget();
     if (widget) {
-      widget->updateDrag(event->x_root, event->y_root);
+      // Keep the pointer position in GTK's widget coordinate system. Global
+      // root coordinates are not reliable on Wayland.
+      int workbar_x = 0;
+      int workbar_y = 0;
+
+      const bool translated = translate_coordinates(
+          *widget, static_cast<int>(event->x), static_cast<int>(event->y),
+          workbar_x, workbar_y);
+      if (translated) {
+        widget->updateDrag(workbar_x, workbar_y);
+      }
     }
   }
 
@@ -122,7 +139,7 @@ bool WindowIcon::on_button_release_event(GdkEventButton* event) {
   if (dragging_) {
     dragging_ = false;
 
-    auto* widget = WorkbarWidget::instance();
+    auto* widget = workbarWidget();
     if (widget) {
       widget->endDrag();
     }
