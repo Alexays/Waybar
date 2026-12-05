@@ -519,45 +519,6 @@ auto waybar::modules::Network::update() -> void {
   ALabel::update();
 }
 
-// https://gist.github.com/rressi/92af77630faf055934c723ce93ae2495
-static bool wildcardMatch(const std::string& pattern, const std::string& text) {
-  auto P = static_cast<int>(pattern.size());
-  auto T = static_cast<int>(text.size());
-
-  auto p = 0, fallback_p = -1;
-  auto t = 0, fallback_t = -1;
-
-  while (t < T) {
-    // Wildcard match:
-    if (p < P && pattern[p] == '*') {
-      fallback_p = p++;  // starting point after failures
-      fallback_t = t;    // starting point after failures
-    }
-
-    // Simple match:
-    else if (p < P && (pattern[p] == '?' || pattern[p] == text[t])) {
-      p++;
-      t++;
-    }
-
-    // Failure, fall back just after last matched '*':
-    else if (fallback_p >= 0) {
-      p = fallback_p + 1;  // position just after last matched '*"
-      t = ++fallback_t;    // re-try to match text from here
-    }
-
-    // There were no '*' before, so we fail here:
-    else {
-      return false;
-    }
-  }
-
-  // Consume all '*' at the end of pattern:
-  while (p < P && pattern[p] == '*') p++;
-
-  return p == P;
-}
-
 bool waybar::modules::Network::matchInterface(const std::string& ifname,
                                               const std::vector<std::string>& altnames,
                                               std::string& matched) const {
@@ -566,13 +527,13 @@ bool waybar::modules::Network::matchInterface(const std::string& ifname,
   }
 
   auto config_ifname = config_["interface"].asString();
-  if (config_ifname == ifname || wildcardMatch(config_ifname, ifname)) {
+  if (config_ifname == ifname || wildcard_match(config_ifname, ifname)) {
     matched = ifname;
     return true;
   }
 
   for (const auto& altname : altnames) {
-    if (config_ifname == altname || wildcardMatch(config_ifname, altname)) {
+    if (config_ifname == altname || wildcard_match(config_ifname, altname)) {
       matched = altname;
       return true;
     }

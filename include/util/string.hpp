@@ -86,3 +86,42 @@ inline std::vector<std::string> split(std::string_view s, std::string_view delim
   result.push_back(std::string(s.substr(pos)));
   return result;
 }
+
+// https://gist.github.com/rressi/92af77630faf055934c723ce93ae2495
+inline bool wildcard_match(std::string_view pattern, std::string_view text) {
+  auto P = static_cast<int>(pattern.size());
+  auto T = static_cast<int>(text.size());
+
+  auto p = 0, fallback_p = -1;
+  auto t = 0, fallback_t = -1;
+
+  while (t < T) {
+    // Wildcard match:
+    if (p < P && pattern[p] == '*') {
+      fallback_p = p++;  // starting point after failures
+      fallback_t = t;    // starting point after failures
+    }
+
+    // Simple match:
+    else if (p < P && (pattern[p] == '?' || pattern[p] == text[t])) {
+      p++;
+      t++;
+    }
+
+    // Failure, fall back just after last matched '*':
+    else if (fallback_p >= 0) {
+      p = fallback_p + 1;  // position just after last matched '*'
+      t = ++fallback_t;    // re-try to match text from here
+    }
+
+    // There were no '*' before, so we fail here:
+    else {
+      return false;
+    }
+  }
+
+  // Consume all '*' at the end of pattern:
+  while (p < P && pattern[p] == '*') p++;
+
+  return p == P;
+}
