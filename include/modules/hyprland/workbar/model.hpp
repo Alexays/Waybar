@@ -21,6 +21,7 @@ struct WorkspaceState {
 
   bool active = false;
   bool visible = false;
+  bool monitor_active = false;
 
   std::string monitor;
 

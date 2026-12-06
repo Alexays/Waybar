@@ -2,7 +2,7 @@
 
 namespace waybar::modules::hyprland::workbar {
 
-Module::Module(const std::string& id, const Json::Value& config) : AModule(config, "workbar", id) {
+Module::Module(const std::string& id, const waybar::Bar& bar, const Json::Value& config) : AModule(config, "workbar", id), bar_(bar) {
   widget_.set_name("workbar");
 
   widget_.get_style_context()->add_class(MODULE_CLASS);
@@ -19,7 +19,7 @@ Module::Module(const std::string& id, const Json::Value& config) : AModule(confi
 }
 
 void Module::update() {
-  widget_.setWorkspaces(backend_.getWorkspaces());
+  widget_.setWorkspaces(backend_.getWorkspaces(bar_.output->name));
 
   AModule::update();
 }

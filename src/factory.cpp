@@ -221,7 +221,7 @@ waybar::AModule* waybar::Factory::makeModule(const std::string& name,
       return new waybar::modules::hyprland::Workspaces(id, bar_, config_[name]);
     }
     if (ref == "hyprland/workbar") {
-      return new waybar::modules::hyprland::workbar::Module(id, config_[name]);
+      return new waybar::modules::hyprland::workbar::Module(id, bar_, config_[name]);
     }
 #endif
 #ifdef HAVE_NIRI
