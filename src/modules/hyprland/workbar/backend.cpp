@@ -16,7 +16,7 @@ Backend::Backend() : ipc_(IPC::inst()) {
   // ipc_.registerForIPC("windowtitlev2", this);//Turn this if you see bug
 }
 
-WorkspaceList Backend::getWorkspaces() {
+WorkspaceList Backend::getWorkspaces(const std::string& monitor_name) {
   auto json = ipc_.getSocket1JsonReply("workspaces");
   auto clients = ipc_.getSocket1JsonReply("clients");
   // Determine the currently focused window so it can be highlighted in the workbar.
@@ -29,6 +29,7 @@ WorkspaceList Backend::getWorkspaces() {
 
   std::unordered_set<int> active_workspaces;
   std::unordered_set<int> visible_workspaces;
+  std::unordered_set<int> monitor_active_workspaces;
 
   for (const auto& monitor : monitors) {
     int ws = monitor["activeWorkspace"]["id"].asInt();
@@ -37,6 +38,9 @@ WorkspaceList Backend::getWorkspaces() {
 
     if (monitor["focused"].asBool()) {
       active_workspaces.insert(ws);
+    }
+    if (monitor["name"].asString() == monitor_name) {
+      monitor_active_workspaces.insert(ws);
     }
   }
 
@@ -47,6 +51,7 @@ WorkspaceList Backend::getWorkspaces() {
     state.active = active_workspaces.contains(state.id);
     state.visible = visible_workspaces.contains(state.id);
     state.monitor = ws["monitor"].asString();
+    state.monitor_active = monitor_active_workspaces.contains(state.id);
 
     for (const auto& client : clients) {
       if (client["workspace"]["id"].asInt() != state.id) {

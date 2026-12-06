@@ -46,6 +46,12 @@ void WorkspaceButton::setWorkspace(const WorkspaceState& workspace) {
     context->remove_class("visible");
   }
 
+  if (workspace.monitor_active) {
+    context->add_class("monitor-active");
+  } else {
+    context->remove_class("monitor-active");
+  }
+
   for (const auto& window : workspace.windows) {
     seen.insert(window.address);
 

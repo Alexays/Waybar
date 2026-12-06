@@ -12,7 +12,7 @@ class Backend : public EventHandler {
  public:
   Backend();
 
-  WorkspaceList getWorkspaces();
+  WorkspaceList getWorkspaces(const std::string& monitor_name);
 
   void onEvent(const std::string& ev) override;
   void setUpdateCallback(std::function<void()> callback);
