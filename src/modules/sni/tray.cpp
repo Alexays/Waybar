@@ -117,8 +117,6 @@ void Tray::onRemove(std::unique_ptr<Item>& item) {
 }
 
 void Tray::reorderBox() {
-  const bool reverse =
-      config_["reverse-direction"].isBool() && config_["reverse-direction"].asBool();
   // Items sharing an order value -- in particular every item without a
   // configured one, which all sit at 0 -- are sorted by their key. Falling back
   // to insertion order here would leave the tray layout up to the order in
@@ -133,8 +131,7 @@ void Tray::reorderBox() {
         [](unsigned char lhs, unsigned char rhs) { return std::tolower(lhs) < std::tolower(rhs); });
   });
   for (std::size_t i = 0; i < items_.size(); ++i) {
-    const int pos = reverse ? static_cast<int>(items_.size() - 1 - i) : static_cast<int>(i);
-    box_.reorder_child(items_[i]->event_box, pos);
+    box_.reorder_child(items_[i]->event_box, static_cast<int>(i));
   }
 }
 
