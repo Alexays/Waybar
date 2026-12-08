@@ -543,12 +543,12 @@ void Workspaces::onWindowOpened(std::string const& payload) {
   }
 
   std::string windowAddress = payload.substr(0, firstComma);
-  std::string workspaceName = payload.substr(firstComma + 1, secondComma - firstComma - 1);
+  std::string workspace = payload.substr(firstComma + 1, secondComma - firstComma - 1);
   std::string windowClass = payload.substr(secondComma + 1, thirdComma - secondComma - 1);
   std::string windowTitle = payload.substr(thirdComma + 1);
 
   bool isActive = m_currentActiveWindowAddress == windowAddress;
-  m_windowsToCreate.emplace_back(workspaceName, windowAddress, windowClass, windowTitle, isActive);
+  m_windowsToCreate.emplace_back(workspace, windowAddress, windowClass, windowTitle, isActive);
 }
 
 void Workspaces::onWindowClosed(std::string const& addr) {
@@ -583,7 +583,7 @@ void Workspaces::onWindowClosed(std::string const& addr) {
 void Workspaces::onWindowMoved(std::string const& payload) {
   spdlog::trace("Window moved: {}", payload);
   updateWindowCount();
-  auto [windowAddress, _, workspaceName] = splitTriplePayload(payload);
+  auto [windowAddress, workspaceAddress, _] = splitTriplePayload(payload);
 
   WindowRepr windowRepr;
 
@@ -591,7 +591,7 @@ void Workspaces::onWindowMoved(std::string const& payload) {
   // and exit
   for (auto& window : m_windowsToCreate) {
     if (window.getAddress() == windowAddress) {
-      window.moveToWorkspace(workspaceName);
+      window.moveToWorkspace(workspaceAddress);
       return;
     }
   }
@@ -612,7 +612,7 @@ void Workspaces::onWindowMoved(std::string const& payload) {
   // ...and then add it to the new workspace
   if (!windowRepr.empty()) {
     m_orphanWindowMap.erase(windowAddress);
-    m_windowsToCreate.emplace_back(workspaceName, windowAddress, windowRepr);
+    m_windowsToCreate.emplace_back(workspaceAddress, windowAddress, windowRepr);
   }
 }
 
@@ -1139,15 +1139,17 @@ bool Workspaces::updateWindowsToCreate() {
   bool anyWindowCreated = false;
   std::vector<WindowCreationPayload> notCreated;
   for (auto& windowPayload : m_windowsToCreate) {
-    bool created = false;
-    for (auto& workspace : m_workspaces) {
-      if (workspace->onWindowOpened(windowPayload)) {
-        created = true;
-        anyWindowCreated = true;
-        break;
-      }
+    const auto identifier = windowPayload.getWorkspaceIdentifier();
+    auto workspace = findWorkspace(identifier);
+    if (workspace == m_workspaces.end()) {
+      // Hyprland before 0.57 names the workspace in "openwindow", renamed numbered ones too.
+      workspace = std::ranges::find_if(
+          m_workspaces, [&identifier](auto const& w) { return w->name() == identifier; });
     }
-    if (!created) {
+    if (workspace != m_workspaces.end()) {
+      (*workspace)->insertWindow(windowPayload);
+      anyWindowCreated = true;
+    } else {
       static auto const WINDOW_CREATION_TIMEOUT = 2;
       if (windowPayload.incrementTimeSpentUncreated() < WINDOW_CREATION_TIMEOUT) {
         notCreated.push_back(windowPayload);
