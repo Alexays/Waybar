@@ -226,32 +226,60 @@ auto PowerProfilesDaemon::update() -> void {
 }
 
 bool PowerProfilesDaemon::handleToggle(GdkEventButton* const& e) {
-  if (e->type == GdkEventType::GDK_BUTTON_PRESS && connected_) {
-    if (availableProfiles_.empty()) return true;
-    if (activeProfile_ == availableProfiles_.end()) {
-      activeProfile_ = availableProfiles_.begin();
-    }
+  // Let the user's configuration (on-click*, actions, menu...) handle the click first.
+  if (ALabel::handleToggle(e)) return true;
+  // Otherwise keep the default behavior: left click selects the next profile,
+  // any other button selects the previous one.
+  if (e->type == GdkEventType::GDK_BUTTON_PRESS) {
     if (e->button == 1) /* left click */ {
-      activeProfile_++;
-      if (activeProfile_ == availableProfiles_.end()) {
-        activeProfile_ = availableProfiles_.begin();
-      }
+      selectNextProfile();
     } else {
-      if (activeProfile_ == availableProfiles_.begin()) {
-        activeProfile_ = availableProfiles_.end();
-      }
-      activeProfile_--;
+      selectPreviousProfile();
     }
-
-    using VarStr = Glib::Variant<Glib::ustring>;
-    using SetPowerProfileVar = Glib::Variant<std::tuple<Glib::ustring, Glib::ustring, VarStr>>;
-    VarStr activeProfileVariant = VarStr::create(activeProfile_->name);
-    auto callArgs = SetPowerProfileVar::create(
-        std::make_tuple("net.hadess.PowerProfiles", "ActiveProfile", activeProfileVariant));
-    powerProfilesProxy_->call("org.freedesktop.DBus.Properties.Set",
-                              sigc::mem_fun(*this, &PowerProfilesDaemon::setPropCb), callArgs);
   }
   return true;
+}
+
+auto PowerProfilesDaemon::doAction(const std::string& name) -> void {
+  if (const auto it = actionMap_.find(name); it != actionMap_.end()) {
+    (this->*(it->second))();
+  } else {
+    spdlog::error("PowerProfilesDaemon. Unsupported action \"{0}\"", name);
+  }
+}
+
+void PowerProfilesDaemon::selectNextProfile() {
+  if (!connected_ || availableProfiles_.empty()) return;
+  if (activeProfile_ == availableProfiles_.end()) {
+    activeProfile_ = availableProfiles_.begin();
+  }
+  activeProfile_++;
+  if (activeProfile_ == availableProfiles_.end()) {
+    activeProfile_ = availableProfiles_.begin();
+  }
+  setActiveProfile();
+}
+
+void PowerProfilesDaemon::selectPreviousProfile() {
+  if (!connected_ || availableProfiles_.empty()) return;
+  if (activeProfile_ == availableProfiles_.end()) {
+    activeProfile_ = availableProfiles_.begin();
+  }
+  if (activeProfile_ == availableProfiles_.begin()) {
+    activeProfile_ = availableProfiles_.end();
+  }
+  activeProfile_--;
+  setActiveProfile();
+}
+
+void PowerProfilesDaemon::setActiveProfile() {
+  using VarStr = Glib::Variant<Glib::ustring>;
+  using SetPowerProfileVar = Glib::Variant<std::tuple<Glib::ustring, Glib::ustring, VarStr>>;
+  VarStr activeProfileVariant = VarStr::create(activeProfile_->name);
+  auto callArgs = SetPowerProfileVar::create(
+      std::make_tuple("net.hadess.PowerProfiles", "ActiveProfile", activeProfileVariant));
+  powerProfilesProxy_->call("org.freedesktop.DBus.Properties.Set",
+                            sigc::mem_fun(*this, &PowerProfilesDaemon::setPropCb), callArgs);
 }
 
 void PowerProfilesDaemon::setPropCb(Glib::RefPtr<Gio::AsyncResult>& r) {

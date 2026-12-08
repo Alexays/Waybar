@@ -150,8 +150,11 @@ echo "✓ fake services up"
 smoke::start_compositor
 
 cfg="$(mktemp --suffix=.json)"
+# The second bar maps the clicks of another power-profiles-daemon instance to module actions and
+# to a command; PPD_CLICK_MARK is expanded by the shell that runs this command.
+export PPD_CLICK_MARK="$(mktemp -u)"
 cat > "$cfg" <<'EOF'
-{
+[{
   "layer": "top", "position": "top", "height": 30,
   "modules-left": ["inhibitor", "upower", "upower#mouse", "bluetooth", "systemd-failed-units"],
   "modules-center": ["power-profiles-daemon"],
@@ -169,7 +172,16 @@ cat > "$cfg" <<'EOF'
   "gamemode": { "format": "GM [{count}]", "hide-not-running": false, "use-icon": false },
   "mpris": { "player": "smoke", "format-playing": "PLAYING {artist} - {title}",
              "format-paused": "PAUSED {title}" }
-}
+},
+{
+  "layer": "top", "position": "bottom", "height": 30,
+  "modules-center": ["power-profiles-daemon#actions"],
+  "power-profiles-daemon#actions": {
+    "format": "PPDACT {profile}",
+    "on-click-middle": "touch \"$PPD_CLICK_MARK\"",
+    "actions": { "on-click": "previous", "on-click-right": "next" }
+  }
+}]
 EOF
 smoke::launch_waybar "$cfg" "$DIR/style.css" 3
 smoke::assert_alive
@@ -192,6 +204,7 @@ gcc -I"$CLICK" "$DIR/pointer_click.c" "$CLICK/protocol.c" -o "$CLICK/pointer_cli
 CLICK_INHIBITOR=("$CLICK/pointer_click" 10 15 "$WIDTH" "$HEIGHT")
 CLICK_PPD=("$CLICK/pointer_click" $((WIDTH / 2)) 15 "$WIDTH" "$HEIGHT")
 CLICK_MPRIS=("$CLICK/pointer_click" $((WIDTH - 10)) 15 "$WIDTH" "$HEIGHT")
+CLICK_PPD_ACTIONS=("$CLICK/pointer_click" $((WIDTH / 2)) $((HEIGHT - 15)) "$WIDTH" "$HEIGHT")
 
 echo "::group::upower"
 "${UP[@]}" "$MOCK.SetDeviceProperties" "$UP_DISPLAY" \
@@ -222,6 +235,32 @@ sleep 1
 smoke::assert_alive || fail=1
 mock net.hadess.PowerProfiles system -t power_profiles_daemon -p '{"ActiveProfile": "performance"}'
 "${A11Y[@]}" "PPD performance" || fail=1
+# Without any click configuration, any other button moves to the previous profile.
+"${CLICK_PPD[@]}" 0x111
+"${A11Y[@]}" "PPD balanced" || fail=1
+# Configured clicks replace the default: actions...
+"${CLICK_PPD_ACTIONS[@]}"
+"${A11Y[@]}" "PPDACT power-saver" || fail=1
+"${PPD[@]}" "$PROPS.Set" net.hadess.PowerProfiles ActiveProfile "<'performance'>" >/dev/null
+"${A11Y[@]}" "PPDACT performance" || fail=1
+"${CLICK_PPD_ACTIONS[@]}" 0x111
+"${A11Y[@]}" "PPDACT power-saver" || fail=1
+# ...and commands, which run without switching the profile.
+"${PPD[@]}" "$PROPS.Set" net.hadess.PowerProfiles ActiveProfile "<'performance'>" >/dev/null
+"${A11Y[@]}" "PPDACT performance" || fail=1
+"${CLICK_PPD_ACTIONS[@]}" 0x112
+for _ in $(seq 1 20); do
+    [ -e "$PPD_CLICK_MARK" ] && break
+    sleep 0.25
+done
+if [ ! -e "$PPD_CLICK_MARK" ]; then
+    echo "::error::the on-click-middle command did not run"; fail=1
+fi
+sleep 1
+if ! "${PPD[@]}" "$PROPS.Get" net.hadess.PowerProfiles ActiveProfile | grep -q "'performance'"; then
+    echo "::error::the on-click-middle command also switched the profile"; fail=1
+fi
+rm -f "$PPD_CLICK_MARK"
 echo "::endgroup::"
 
 echo "::group::bluetooth"
