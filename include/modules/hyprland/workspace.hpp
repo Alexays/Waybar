@@ -65,7 +65,6 @@ class Workspace {
   void setUrgent(bool value = true) { m_isUrgent = value; };
   void setVisible(bool value = true) { m_isVisible = value; };
   void setWindows(uint value) { m_windows = value; };
-  void setAddress(std::string const& value);
   void setIdentity(WorkspaceIdentity const& value) { m_identity = value; };
   void setName(std::string const& value) { m_identity.name = value; };
   void setOutput(std::string const& value) { m_output = value; };
