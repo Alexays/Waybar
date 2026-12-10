@@ -295,14 +295,6 @@ void Workspace::insertWindow(WindowCreationPayload create_window_payload) {
   }
 }
 
-bool Workspace::onWindowOpened(WindowCreationPayload const& create_window_payload) {
-  if (create_window_payload.getWorkspaceName() == name()) {
-    insertWindow(create_window_payload);
-    return true;
-  }
-  return false;
-}
-
 std::string& Workspace::selectString(std::map<std::string, std::string>& icons_map) {
   spdlog::trace("Selecting string for workspace {}", name());
   if (isUrgent()) {
