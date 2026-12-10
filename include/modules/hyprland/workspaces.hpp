@@ -12,6 +12,7 @@
 #include <memory>
 #include <optional>
 #include <regex>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -227,6 +228,9 @@ class Workspaces : public AModule, public EventHandler {
   std::vector<std::regex> m_ignoreWindows;
 
   std::mutex m_mutex;
+  // Windows that opened without a class. Some clients set it only after mapping, which
+  // Hyprland does not announce, so their next title change is used to pick it up.
+  std::set<WindowAddress> m_unclassedWindows;
   const Bar& m_bar;
   Gtk::Box m_box;
   sigc::connection m_scrollEventConnection_;
