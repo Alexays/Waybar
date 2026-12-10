@@ -29,8 +29,9 @@ The brightness can be controlled by dragging the slider across the bar or clicki
 
 *device*: ++
     typeof: string ++
-    The name of the preferred device to control. If left empty, a device will be chosen automatically. ++
-    Both screen backlights (the udev *backlight* subsystem) and keyboard backlights (LEDs in the udev *leds* subsystem, e.g. *white:kbd_backlight*) are supported; name such an LED here to control it. When left empty, a screen backlight is always preferred for automatic selection.
+    The preferred backlight device name or wildcard pattern. Patterns are case-sensitive and match the entire name. Use \* for zero or more bytes and ? for exactly one byte. ++
+    An exact device name takes precedence. When multiple devices match the pattern, the first match in backend enumeration order is selected. An empty option or a pattern with no matches uses automatic selection. ++
+    Both screen backlights (the udev *backlight* subsystem) and keyboard backlights (LEDs in the udev *leds* subsystem, e.g. *white:kbd_backlight*) are supported. Automatic selection prefers screen backlights.
 
 *interval*: ++
     typeof: uint ++
@@ -64,6 +65,14 @@ configuring brightness keybinds as a fallback.
     "max": 100,
     "orientation": "horizontal",
     "device": "intel_backlight"
+}
+```
+
+For a DDC/CI backlight whose device number can change:
+
+```
+"backlight/slider": {
+    "device": "ddcci*"
 }
 ```
 
