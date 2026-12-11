@@ -8,6 +8,8 @@ waybar - power-profiles-daemon module
 
 The *power-profiles-daemon* module displays the active power-profiles-daemon profile and cycle through the available profiles on click.
 
+By default, a left click selects the next profile and any other mouse button selects the previous one. This default only applies to a click that is not handled by the configuration: when a button has an *on-click\** command or an action (see *ACTIONS*), only that runs.
+
 # FILES
 
 $XDG_CONFIG_HOME/waybar/config
@@ -39,6 +41,31 @@ $XDG_CONFIG_HOME/waybar/config
 :[ bool
 :[ false
 :[ Enables this module to consume all left over space dynamically.
+|[ *on-click*
+:[ string
+:[
+:[ Command to execute when clicked on the module. Replaces the default profile switch for this button.
+|[ *on-click-middle*
+:[ string
+:[
+:[ Command to execute when middle-clicked on the module. Replaces the default profile switch for this button.
+|[ *on-click-right*
+:[ string
+:[
+:[ Command to execute when right-clicked on the module. Replaces the default profile switch for this button.
+|[ *actions*
+:[ object
+:[
+:[ Maps click events (*on-click*, *on-click-right*...) to the module actions described in *ACTIONS*.
+
+# ACTIONS
+
+[- *String*
+:- *Action*
+|[ *next*
+:[ Switch to the next available profile
+|[ *previous*
+:[ Switch to the previous available profile
 
 
 
@@ -86,6 +113,19 @@ Display the full profile name:
     "performance": "",
     "balanced": "",
     "power-saver": ""
+  }
+}
+```
+
+Reverse the click direction, and go back to the balanced profile with a middle click:
+
+```
+"power-profiles-daemon": {
+  "format": "{icon}",
+  "on-click-middle": "powerprofilesctl set balanced",
+  "actions": {
+    "on-click": "previous",
+    "on-click-right": "next"
   }
 }
 ```
