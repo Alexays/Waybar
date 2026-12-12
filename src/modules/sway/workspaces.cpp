@@ -6,7 +6,9 @@
 #include <cctype>
 #include <string>
 
+#include "modules/sway/workspace_tooltip.hpp"
 #include "util/string.hpp"
+#include "util/tooltip.hpp"
 
 namespace waybar::modules::sway {
 
@@ -85,6 +87,13 @@ Workspaces::Workspaces(const std::string& id, const Bar& bar, const Json::Value&
         windowRewriteDefaultConfig.isString() ? windowRewriteDefaultConfig.asString() : "?";
     m_windowRewriteRules = waybar::util::RegexCollection(
         windowRewrite, std::move(windowRewriteDefault), windowRewritePriorityFunction, true);
+  }
+  if (tooltipEnabled()) {
+    try {
+      tooltip_ = std::make_unique<WorkspaceTooltip>(config);
+    } catch (const fmt::format_error& e) {
+      spdlog::warn("Disabling sway/workspaces tooltips: {}", e.what());
+    }
   }
   populateIgnoreWorkspacesConfig(config);
   ipc_.subscribe(R"(["workspace"])");
@@ -304,19 +313,7 @@ bool Workspaces::filterButtons() {
 }
 
 bool Workspaces::hasFlag(const Json::Value& node, const std::string& flag) {
-  if (node[flag].asBool()) {
-    return true;
-  }
-
-  if (std::any_of(node["nodes"].begin(), node["nodes"].end(),
-                  [&](auto const& e) { return hasFlag(e, flag); })) {
-    return true;
-  }
-  if (std::any_of(node["floating_nodes"].begin(), node["floating_nodes"].end(),
-                  [&](auto const& e) { return hasFlag(e, flag); })) {
-    return true;
-  }
-  return false;
+  return workspace_has_flag(node, flag);
 }
 
 void Workspaces::updateWindows(const Json::Value& node, std::string& windows) {
@@ -365,17 +362,18 @@ auto Workspaces::update() -> void {
       box_.reorder_child(button, it - workspaces_.begin());
     }
     bool noNodes = (*it)["nodes"].empty() && (*it)["floating_nodes"].empty();
-    if (hasFlag((*it), "focused")) {
+    const auto state = workspace_state(*it);
+    if (state.focused) {
       button.get_style_context()->add_class("focused");
     } else {
       button.get_style_context()->remove_class("focused");
     }
-    if (hasFlag((*it), "visible") || ((*it)["output"].isString() && noNodes)) {
+    if (state.visible) {
       button.get_style_context()->add_class("visible");
     } else {
       button.get_style_context()->remove_class("visible");
     }
-    if (hasFlag((*it), "urgent")) {
+    if (state.urgent) {
       button.get_style_context()->add_class("urgent");
     } else {
       button.get_style_context()->remove_class("urgent");
@@ -450,6 +448,11 @@ auto Workspaces::update() -> void {
     } else {
       button.set_label(full_name);
     }
+    if (tooltip_) {
+      // Lookup uses raw identifiers; only the fallback name is escaped for markup.
+      const auto icon = getIcon((*it)["name"].asString(), *it, true);
+      util::set_tooltip_markup(button, tooltip_->render(*it, icon, state), true);
+    }
     onButtonReady(*it, button);
   }
   // Call parent update
@@ -495,7 +498,8 @@ Gtk::Button& Workspaces::addButton(const Json::Value& node) {
   return button;
 }
 
-std::string Workspaces::getIcon(const std::string& name, const Json::Value& node) {
+std::string Workspaces::getIcon(const std::string& name, const Json::Value& node,
+                                bool escape_fallback) {
   std::vector<std::string> keys = {"high-priority-named", "urgent", "focused", name, "default"};
   for (auto const& key : keys) {
     if (key == "high-priority-named") {
@@ -526,7 +530,7 @@ std::string Workspaces::getIcon(const std::string& name, const Json::Value& node
       return config_["format-icons"][trimWorkspaceName(key)].asString();
     }
   }
-  return name;
+  return escape_fallback ? Glib::Markup::escape_text(toSingleLine(name)).raw() : name;
 }
 
 bool Workspaces::handleScroll(GdkEventScroll* e) {

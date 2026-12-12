@@ -284,6 +284,7 @@ if true
         'src/modules/sway/language.cpp',
         'src/modules/sway/window.cpp',
         'src/modules/sway/workspaces.cpp',
+        'src/modules/sway/workspace_tooltip.cpp',
         'src/modules/sway/scratchpad.cpp'
     )
     man_files += files(

@@ -6,6 +6,9 @@
 #include <catch2/catch.hpp>
 #endif
 
+#include <pango/pangocairo.h>
+
+#include <memory>
 #include <string>
 
 using waybar::util::limit_tooltip_markup;
@@ -32,6 +35,29 @@ std::string markup(std::string str) {
 }
 
 }  // namespace
+
+TEST_CASE("ellipsized tooltip paragraphs keep one line per window", "[tooltip]") {
+  // Pango's paragraph ellipsization is what GtkLabel uses with wrapping disabled.
+  // Exercise it without a display server, including markup and multibyte text.
+  const auto unref = [](auto* object) { g_object_unref(object); };
+  std::unique_ptr<PangoContext, decltype(unref)> context(
+      pango_font_map_create_context(pango_cairo_font_map_get_default()), unref);
+  std::unique_ptr<PangoLayout, decltype(unref)> layout(pango_layout_new(context.get()), unref);
+  const auto title = repeat("日本語 &amp; a long title — ", 30);
+  const auto str = "2:\n<b> " + title + "</b>\n Short title";
+  pango_layout_set_markup(layout.get(), str.c_str(), -1);
+  pango_layout_set_width(layout.get(), 300 * PANGO_SCALE);
+  REQUIRE(pango_layout_get_line_count(layout.get()) > 3);
+  pango_layout_set_ellipsize(layout.get(), PANGO_ELLIPSIZE_END);
+  REQUIRE(pango_layout_is_ellipsized(layout.get()));
+  REQUIRE(pango_layout_get_line_count(layout.get()) == 3);
+  int width = 0;
+  pango_layout_get_pixel_size(layout.get(), &width, nullptr);
+  REQUIRE(width <= 300);
+  const auto* last_line = pango_layout_get_line_readonly(layout.get(), 2);
+  REQUIRE(std::string(pango_layout_get_text(layout.get()) + last_line->start_index,
+                      last_line->length) == " Short title");
+}
 
 TEST_CASE("limit_tooltip_text", "[tooltip]") {
   SECTION("keeps text that GTK can wrap") {
@@ -76,6 +102,20 @@ TEST_CASE("limit_tooltip_text", "[tooltip]") {
     const std::string str = repeat("W", 100) + "\xff" + repeat("W", 3000);
     REQUIRE(text(str) == str);
   }
+}
+
+TEST_CASE("ellipsized tooltip preparation bounds entries without dropping later rows",
+          "[tooltip]") {
+  using waybar::util::prepare_tooltip_markup;
+  const auto input = "<b>" + repeat("é", 300) + "</b>\nSecond window";
+  REQUIRE(prepare_tooltip_markup(input, true) == repeat("é", 128) + "...\nSecond window");
+  // Existing callers retain the original wrapping-mode safety policy.
+  REQUIRE(prepare_tooltip_markup(input) == repeat("é", 128) + "...");
+  const auto many = prepare_tooltip_markup(repeat("window\n", 300), true);
+  REQUIRE(std::count(many.begin(), many.end(), '\n') <= 128);
+  REQUIRE(many.ends_with("..."));
+  const auto huge = prepare_tooltip_markup(repeat("title ", 3000), true);
+  REQUIRE(Glib::ustring(huge).size() <= waybar::util::tooltip_max_chars + 3);
 }
 
 TEST_CASE("limit_tooltip_markup", "[tooltip]") {
