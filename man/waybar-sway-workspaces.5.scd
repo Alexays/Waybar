@@ -136,7 +136,12 @@ warp-on-scroll: ++
 *tooltip-format-window*: ++
 	typeof: string ++
 	default: "{class} — {title}" ++
-	Format for each window in the tooltip. *{title}* is the full window title; *{class}* is the Wayland app_id or XWayland class (empty if unavailable). Does not affect button labels or require *window-rewrite*.
+	Format for each window in the tooltip. *{title}* is the full window title; *{class}* is the Wayland app_id or XWayland class; *{instance}* is the XWayland instance, falling back to app_id for native Wayland windows. Missing fields are empty. *{icon}* is the font glyph selected by *tooltip-window-icons*, not the workspace icon. Does not affect button labels or require *window-rewrite*.
+
+*tooltip-window-icons*: ++
+	typeof: object ++
+	default: {} ++
+	Maps window identifiers to font glyphs for *{icon}* in *tooltip-format-window*. Lookup uses exact, case-sensitive matches against Wayland app_id or XWayland class first, then instance, then the key "default". Empty identifiers and non-string entries are skipped. An empty string suppresses the icon without falling back; if nothing matches, the icon is empty. Values may contain Pango markup and are not processed as format strings. This mapping is independent of *format-icons* and *window-rewrite*. The chosen glyph must be available in your font.
 
 *tooltip-window-separator*: ++
 	typeof: string ++
@@ -191,9 +196,11 @@ Long tooltip lines are ellipsized at the end instead of wrapping, at approximate
 
 Formats are validated when the module is created. Invalid format strings disable tooltips for that module and produce one warning, rather than warnings on every window event.
 
-Formats and separators may contain Pango markup. Workspace names, output names, window classes and titles are escaped before substitution, independently of *disable-markup* (which only controls button labels). Workspace-level *{icon}* uses *format-icons* as in button formats.
+Formats, separators and configured icons may contain Pango markup. Workspace names, output names, window classes, instances and titles are escaped before substitution, independently of *disable-markup* (which only controls button labels). Workspace-level *{icon}* uses *format-icons* as in button formats; per-window *{icon}* uses *tooltip-window-icons*.
 
 For example, keep buttons compact while listing window titles on hover:
+
+This example uses Firefox's Wayland app_id "org.mozilla.firefox". Some packages use "firefox" instead; icon keys must match the app_id (or XWayland class) reported by Sway exactly.
 
 ```
 "sway/workspaces": {
@@ -203,7 +210,12 @@ For example, keep buttons compact while listing window titles on hover:
 		"default": "{name}:\n{windows}",
 		"empty": "{name}"
 	},
-	"tooltip-format-window": "{class} — {title}",
+	"tooltip-format-window": "{icon} {title} [{instance}]",
+	"tooltip-window-icons": {
+		"org.mozilla.firefox": "",
+		"foot": "",
+		"default": ""
+	},
 	"tooltip-window-separator": "\n",
 	"format-icons": {"default": "", "focused": ""}
 }

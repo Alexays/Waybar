@@ -29,14 +29,17 @@ std::string escape(const std::string& text) {
 }
 
 std::string format_window(const std::string& format, const std::string& title,
-                          const std::string& window_class) {
+                          const std::string& window_class, const std::string& instance,
+                          const std::string& icon) {
   try {
     return fmt::format(fmt::runtime(format), fmt::arg("title", escape(title)),
-                       fmt::arg("class", escape(window_class)));
+                       fmt::arg("class", escape(window_class)),
+                       fmt::arg("instance", escape(instance)), fmt::arg("icon", icon));
   } catch (const fmt::format_error& e) {
     throw fmt::format_error(fmt::format(
-        "tooltip-format-window \"{}\": {}. Supported placeholders: {{title}}, {{class}}", format,
-        e.what()));
+        "tooltip-format-window \"{}\": {}. Supported placeholders: {{title}}, {{class}}, "
+        "{{instance}}, {{icon}}",
+        format, e.what()));
   }
 }
 
@@ -93,8 +96,11 @@ WorkspaceTooltip::WorkspaceTooltip(const Json::Value& config) {
   if (config["tooltips"].isObject()) {
     formats_ = config["tooltips"];
   }
+  if (config["tooltip-window-icons"].isObject()) {
+    icons_ = config["tooltip-window-icons"];
+  }
   // Fail once at configuration time, rather than on every window event.
-  format_window(window_format_, "", "");
+  format_window(window_format_, "", "", "", "");
   for (const auto& key : formats_.getMemberNames()) {
     if (formats_[key].isString()) {
       format_workspace(formats_[key].asString(), fmt::format("tooltips[\"{}\"]", key),
@@ -109,7 +115,16 @@ void WorkspaceTooltip::windows(const Json::Value& node, std::vector<std::string>
     const auto& app_id = node["app_id"];
     const auto window_class =
         app_id.isString() ? app_id.asString() : node["window_properties"]["class"].asString();
-    result.push_back(format_window(window_format_, title, window_class));
+    const auto instance =
+        app_id.isString() ? app_id.asString() : node["window_properties"]["instance"].asString();
+    std::string icon;
+    for (const auto& key : {window_class, instance, std::string("default")}) {
+      if (!key.empty() && icons_[key].isString()) {
+        icon = icons_[key].asString();
+        break;
+      }
+    }
+    result.push_back(format_window(window_format_, title, window_class, instance, icon));
   }
   for (const auto* children : {"nodes", "floating_nodes"}) {
     for (const auto& child : node[children]) {

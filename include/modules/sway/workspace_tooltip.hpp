@@ -30,6 +30,7 @@ class WorkspaceTooltip {
   std::string window_format_ = "{class} — {title}";
   std::string separator_ = "\n";
   Json::Value formats_;
+  Json::Value icons_;
 };
 
 }  // namespace waybar::modules::sway

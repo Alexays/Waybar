@@ -215,6 +215,72 @@ TEST_CASE("Sway tooltip tracks windows moved between workspaces", "[sway][toolti
   REQUIRE(workspace_tooltip(destination, config, "") == "DP-2: new-app — moved");
 }
 
+TEST_CASE("Sway tooltip exposes native app IDs and XWayland instances", "[sway][tooltip]") {
+  auto ws = workspace();
+  ws["nodes"].append(view("native title", "org.example.App"));
+  ws["nodes"][0]["window_properties"]["instance"] = "not-native";
+  Json::Value x11;
+  x11["window"] = 123;
+  x11["window_properties"]["class"] = "XTerm";
+  x11["window_properties"]["instance"] = "terminal<&>";
+  x11["name"] = "X title";
+  ws["floating_nodes"].append(x11);
+  Json::Value config;
+  config["tooltip-format-window"] = "{title} [{instance}] ({class})";
+  REQUIRE(workspace_tooltip(ws, config, "") ==
+          "1:dev:\nnative title [org.example.App] (org.example.App)\n"
+          "X title [terminal&lt;&amp;&gt;] (XTerm)");
+  ws["floating_nodes"][0]["window_properties"].removeMember("instance");
+  config["tooltip-format-window"] = "[{instance}]";
+  REQUIRE(workspace_tooltip(ws, config, "") == "1:dev:\n[org.example.App]\n[]");
+}
+
+TEST_CASE("Sway tooltip glyph lookup prefers class then instance then default", "[sway][tooltip]") {
+  auto ws = workspace();
+  Json::Value x11;
+  x11["window"] = 123;
+  x11["window_properties"]["class"] = "XTerm";
+  x11["window_properties"]["instance"] = "terminal<&>";
+  x11["name"] = "title";
+  ws["nodes"].append(x11);
+  Json::Value config;
+  config["tooltip-format-window"] = "{icon} {title}";
+  auto& icons = config["tooltip-window-icons"];
+  icons["XTerm"] = "";
+  icons["terminal<&>"] = "instance glyph";
+  icons["default"] = "fallback";
+  REQUIRE(workspace_tooltip(ws, config, "workspace icon") == "1:dev:\n title");
+  icons.removeMember("XTerm");
+  REQUIRE(workspace_tooltip(ws, config, "workspace icon") == "1:dev:\ninstance glyph title");
+  icons.removeMember("terminal<&>");
+  REQUIRE(workspace_tooltip(ws, config, "workspace icon") == "1:dev:\nfallback title");
+  icons["xterm"] = "wrong case";
+  icons["XTerm"] = 42;
+  REQUIRE(workspace_tooltip(ws, config, "") == "1:dev:\nfallback title");
+  icons["XTerm"] = "";
+  REQUIRE(workspace_tooltip(ws, config, "") == "1:dev:\n title");
+  icons.removeMember("XTerm");
+  icons.removeMember("default");
+  REQUIRE(workspace_tooltip(ws, config, "") == "1:dev:\n title");
+  icons = false;
+  REQUIRE(workspace_tooltip(ws, config, "") == "1:dev:\n title");
+}
+
+TEST_CASE("Sway tooltip glyphs use raw app IDs and stay independent of workspace icons",
+          "[sway][tooltip]") {
+  auto ws = workspace();
+  ws["nodes"].append(view("<title>", "app<&>"));
+  Json::Value config;
+  config["tooltips"]["default"] = "{icon}: {windows}";
+  config["tooltip-format-window"] = "{icon} {title}";
+  config["tooltip-window-icons"]["app<&>"] = "<b></b>";
+  config["window-rewrite"][".*"] = "button rewrite";
+  REQUIRE(workspace_tooltip(ws, config, "workspace icon") ==
+          "workspace icon: <b></b> &lt;title&gt;");
+  ws["nodes"][0]["app_id"] = "other-app";
+  REQUIRE(workspace_tooltip(ws, config, "workspace icon") == "workspace icon:  &lt;title&gt;");
+}
+
 TEST_CASE("Sway tooltip validates format placeholders", "[sway][tooltip]") {
   auto ws = workspace();
   ws["nodes"].append(view("title", "app"));
@@ -232,7 +298,8 @@ TEST_CASE("Sway tooltip validates format placeholders", "[sway][tooltip]") {
     config["tooltip-format-window"] = "{title} [{unknown}]";
     const auto message = error_message();
     REQUIRE(message.find("tooltip-format-window \"{title} [{unknown}]\"") != std::string::npos);
-    REQUIRE(message.find("Supported placeholders: {title}, {class}") != std::string::npos);
+    REQUIRE(message.find("Supported placeholders: {title}, {class}, {instance}, {icon}") !=
+            std::string::npos);
   }
   SECTION("unknown workspace placeholder identifies the selected tooltip key") {
     config["tooltips"]["1:dev"] = "{instance}";
@@ -264,9 +331,9 @@ TEST_CASE("Sway tooltip normalizes application line breaks but keeps format newl
   auto ws = workspace();
   ws["nodes"].append(view("Title\nwith\rbreaks\u2028and\u2029separators", "app\nclass"));
   Json::Value config;
-  config["tooltip-format-window"] = "{title} [{class}]";
+  config["tooltip-format-window"] = "{title} [{class}] [{instance}]";
   REQUIRE(workspace_tooltip(ws, config, "") ==
-          "1:dev:\nTitle with breaks and separators [app class]");
+          "1:dev:\nTitle with breaks and separators [app class] [app class]");
 }
 
 TEST_CASE("Sway tooltip caches configuration and skips explicitly disabled content",
