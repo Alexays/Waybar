@@ -24,13 +24,29 @@ inline constexpr glong tooltip_max_word = 128;
 
 // Cuts plain tooltip text in place to the limits above, ending it with "...".
 // Returns whether it cut.
-inline bool limit_tooltip_text(std::string& text) {
+inline bool limit_tooltip_text(std::string& text, bool preserve_lines = false) {
+  bool shortened = false;
+  if (preserve_lines) {
+    // Bound each entry independently: a long title must not discard later windows.
+    std::string bounded;
+    size_t start = 0;
+    do {
+      const auto end = text.find('\n', start);
+      auto line = text.substr(start, end == std::string::npos ? end : end - start);
+      shortened |= limit_tooltip_text(line);
+      bounded += line;
+      if (end == std::string::npos) break;
+      bounded += '\n';
+      start = end + 1;
+    } while (start <= text.size());
+    text = std::move(bounded);
+  }
   // Like GTK, read up to the first NUL; Pango draws what precedes the first invalid byte.
   const char* const str = text.c_str();
   const char* end = nullptr;
   g_utf8_validate(str, -1, &end);
   if (end - str <= tooltip_max_word) {
-    return false;
+    return shortened;
   }
 
   const glong chars = std::min(g_utf8_strlen(str, end - str), tooltip_max_chars + 1);
@@ -43,18 +59,19 @@ inline bool limit_tooltip_text(std::string& text) {
   for (glong i = 0; i < chars; ++i) {
     lines += attrs[i].is_mandatory_break;
     word = attrs[i].is_line_break ? 1 : word + 1;
-    if (i == tooltip_max_chars || lines > tooltip_max_lines || word > tooltip_max_word) {
+    if (i == tooltip_max_chars || lines > tooltip_max_lines ||
+        (!preserve_lines && word > tooltip_max_word)) {
       text.resize(g_utf8_offset_to_pointer(str, i) - str);
       text += "...";
       return true;
     }
   }
-  return false;
+  return shortened;
 }
 
 // The same for valid UTF-8 Pango markup, counting its text. Markup that has to be cut cannot be cut
 // at an arbitrary place, so it is replaced by its cut text, escaped.
-inline void limit_tooltip_markup(std::string& markup) {
+inline void limit_tooltip_markup(std::string& markup, bool preserve_lines = false) {
   // The text of a markup is never longer than the markup
   const size_t size = std::strlen(markup.c_str());
   if (size <= tooltip_max_word) {
@@ -80,20 +97,25 @@ inline void limit_tooltip_markup(std::string& markup) {
     return;
   }
 
-  if (limit_tooltip_text(parser.text)) {
+  if (limit_tooltip_text(parser.text, preserve_lines)) {
     markup = Glib::Markup::escape_text(parser.text).raw();
   }
 }
 
+inline std::string prepare_tooltip_markup(const Glib::ustring& markup, bool ellipsize = false) {
+  std::string result = markup.validate() ? markup.raw() : markup.make_valid().raw();
+  limit_tooltip_markup(result, ellipsize);
+  return result;
+}
+
 // Sets a bounded tooltip without writing the widget's tooltip-markup property: each write queues a
 // display-wide tooltip query, so other programs updating it often would keep every tooltip hidden.
-inline void set_tooltip_markup(Gtk::Widget& widget, const Glib::ustring& markup) {
+inline void set_tooltip_markup(Gtk::Widget& widget, const Glib::ustring& markup,
+                               bool ellipsize = false) {
   static const Glib::Quark key{"waybar-tooltip-label"};
   auto* label = static_cast<Gtk::Label*>(widget.get_data(key));
   if (label == nullptr) {
     label = new Gtk::Label();
-    // Like the label of GTK's own tooltip window
-    label->set_line_wrap(true);
     label->set_max_width_chars(70);
     widget.set_data(key, label, [](void* data) { delete static_cast<Gtk::Label*>(data); });
     widget.set_has_tooltip(true);
@@ -107,12 +129,15 @@ inline void set_tooltip_markup(Gtk::Widget& widget, const Glib::ustring& markup)
         });
   }
 
+  // Keep explicit newlines, but optionally ellipsize each paragraph rather than wrapping it.
+  // Configure even when the text is unchanged, so a mode change takes effect immediately.
+  label->set_line_wrap(!ellipsize);
+  label->set_ellipsize(ellipsize ? Pango::ELLIPSIZE_END : Pango::ELLIPSIZE_NONE);
   const char* const current = gtk_label_get_label(label->gobj());
   if (markup.raw() == current) {
     return;
   }
-  std::string tooltip = markup.validate() ? markup.raw() : markup.make_valid().raw();
-  limit_tooltip_markup(tooltip);
+  const auto tooltip = prepare_tooltip_markup(markup, ellipsize);
   if (tooltip != current) {
     label->set_markup(tooltip);
   }
