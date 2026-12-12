@@ -281,6 +281,56 @@ TEST_CASE("Sway tooltip glyphs use raw app IDs and stay independent of workspace
   REQUIRE(workspace_tooltip(ws, config, "workspace icon") == "workspace icon:  &lt;title&gt;");
 }
 
+TEST_CASE("Sway tooltip title rewrites strip the last spaced em dash suffix", "[sway][tooltip]") {
+  auto ws = workspace();
+  ws["nodes"].append(view("Project — document — Firefox", "firefox"));
+  ws["floating_nodes"].append(view("日本語 🦊 — Browser", "browser"));
+  ws["nodes"].append(view("Unchanged title", "foot"));
+  Json::Value config;
+  config["tooltip-format-window"] = "{title}";
+  config["tooltip-title-rewrite"]["(.*) — .*"] = "$1";
+  config["window-rewrite"][".*"] = "button icon";
+  REQUIRE(workspace_tooltip(ws, config, "") ==
+          "1:dev:\nProject — document\nUnchanged title\n日本語 🦊");
+  REQUIRE(ws["nodes"][0]["name"].asString() == "Project — document — Firefox");
+}
+
+TEST_CASE("Sway tooltip Firefox documentation example matches its app ID and suffix",
+          "[sway][tooltip]") {
+  auto ws = workspace();
+  ws["nodes"].append(view("Project — notes — Mozilla Firefox", "org.mozilla.firefox"));
+  ws["floating_nodes"].append(view("Terminal — project", "foot"));
+  Json::Value config;
+  config["tooltip-format-window"] = "{icon} {title} [{instance}]";
+  config["tooltip-title-rewrite"]["(.*) — Mozilla Firefox"] = "$1";
+  config["tooltip-window-icons"]["org.mozilla.firefox"] = "";
+  config["tooltip-window-icons"]["foot"] = "";
+  REQUIRE(workspace_tooltip(ws, config, "") ==
+          "1:dev:\n Project — notes [org.mozilla.firefox]\n Terminal — project [foot]");
+  ws["nodes"][0]["name"] = "Mozilla Firefox — Project";
+  REQUIRE(workspace_tooltip(ws, config, "") ==
+          "1:dev:\n Mozilla Firefox — Project [org.mozilla.firefox]\n Terminal — project "
+          "[foot]");
+}
+
+TEST_CASE("Sway tooltip title rewrites escape replacements and tolerate invalid rules",
+          "[sway][tooltip]") {
+  auto ws = workspace();
+  ws["nodes"].append(view("<document> — App", "app"));
+  Json::Value config;
+  config["tooltip-format-window"] = "{title} [{class}]";
+  config["tooltip-title-rewrite"]["(.*) — .*"] = "<b>$1</b>";
+  REQUIRE(workspace_tooltip(ws, config, "") == "1:dev:\n&lt;b&gt;&lt;document&gt;&lt;/b&gt; [app]");
+  config["tooltip-title-rewrite"] = false;
+  REQUIRE(workspace_tooltip(ws, config, "") == "1:dev:\n&lt;document&gt; — App [app]");
+  config["tooltip-title-rewrite"] = Json::Value(Json::objectValue);
+  config["tooltip-title-rewrite"]["["] = "invalid regex";
+  config["tooltip-title-rewrite"][".*"] = 42;
+  REQUIRE(workspace_tooltip(ws, config, "") == "1:dev:\n&lt;document&gt; — App [app]");
+  config["tooltip-title-rewrite"][".*"] = "";
+  REQUIRE(workspace_tooltip(ws, config, "") == "1:dev:\n [app]");
+}
+
 TEST_CASE("Sway tooltip validates format placeholders", "[sway][tooltip]") {
   auto ws = workspace();
   ws["nodes"].append(view("title", "app"));
@@ -339,11 +389,12 @@ TEST_CASE("Sway tooltip normalizes application line breaks but keeps format newl
 TEST_CASE("Sway tooltip caches configuration and skips explicitly disabled content",
           "[sway][tooltip]") {
   auto ws = workspace();
-  ws["nodes"].append(view("Title", "app"));
+  ws["nodes"].append(view("Title — App", "app"));
   Json::Value config;
   config["tooltip-format-window"] = "{title}";
+  config["tooltip-title-rewrite"]["(.*) — App"] = "$1";
   WorkspaceTooltip renderer(config);
-  config["tooltip-format-window"] = "changed";
+  config["tooltip-title-rewrite"]["(.*) — App"] = "changed";
   REQUIRE(renderer.render(ws, "", workspace_state(ws)) == "1:dev:\nTitle");
   config["tooltips"]["default"] = "";
   WorkspaceTooltip disabled(config);

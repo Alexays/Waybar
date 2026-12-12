@@ -2,7 +2,9 @@
 
 #include <json/json.h>
 
+#include <regex>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace waybar::modules::sway {
@@ -18,7 +20,7 @@ struct WorkspaceState {
 WorkspaceState workspace_state(const Json::Value& node);
 bool workspace_has_flag(const Json::Value& node, const std::string& flag);
 
-// Configuration is parsed once; rendering does not touch GTK widgets.
+// Configuration and regexes are parsed once; rendering does not touch GTK widgets.
 class WorkspaceTooltip {
  public:
   explicit WorkspaceTooltip(const Json::Value& config);
@@ -31,6 +33,7 @@ class WorkspaceTooltip {
   std::string separator_ = "\n";
   Json::Value formats_;
   Json::Value icons_;
+  std::vector<std::pair<std::regex, std::string>> title_rules_;
 };
 
 }  // namespace waybar::modules::sway

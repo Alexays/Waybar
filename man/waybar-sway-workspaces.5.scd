@@ -138,6 +138,11 @@ warp-on-scroll: ++
 	default: "{class} — {title}" ++
 	Format for each window in the tooltip. *{title}* is the full window title; *{class}* is the Wayland app_id or XWayland class; *{instance}* is the XWayland instance, falling back to app_id for native Wayland windows. Missing fields are empty. *{icon}* is the font glyph selected by *tooltip-window-icons*, not the workspace icon. Does not affect button labels or require *window-rewrite*.
 
+*tooltip-title-rewrite*: ++
+	typeof: object ++
+	default: {} ++
+	Regex replacements applied only to window titles in tooltips, before markup escaping. Uses Waybar's rewrite semantics: case-insensitive ECMAScript regular expressions matching the entire title, with capture replacements such as "$1". Rules run in JSON member-name order, each using the previous result. Invalid rules and non-string replacements are ignored. Does not alter Sway titles, button labels, classes or instances. For example, "(.*) — .*": "$1" removes the last spaced em dash and everything after it. Regex matching is byte-oriented; avoid negated character classes containing multibyte characters such as an em dash.
+
 *tooltip-window-icons*: ++
 	typeof: object ++
 	default: {} ++
@@ -192,13 +197,13 @@ The first configured string matching the following order is used:
 
 If none matches, the built-in occupied or empty format is used. Focus and urgency include nested tiled and floating windows. Tooltip content is refreshed from the Sway tree on workspace and window events, including title changes.
 
-Long tooltip lines are ellipsized at the end instead of wrapping, at approximately 70 characters of width. Line breaks in application-provided fields are replaced by spaces; newlines in configured formats and separators are preserved. Safety limits bound long entries independently so one excessive title does not discard later windows; an overall character and line limit still applies. The underlying title is not shortened before formatting.
+Long tooltip lines are ellipsized at the end instead of wrapping, at approximately 70 characters of width. Line breaks in application-provided fields are replaced by spaces; newlines in configured formats and separators are preserved. Safety limits bound long entries independently so one excessive title does not discard later windows; an overall character and line limit still applies. The underlying title is not shortened before rewriting.
 
-Formats are validated when the module is created. Invalid format strings disable tooltips for that module and produce one warning, rather than warnings on every window event.
+Formats are validated and title-rewrite regexes are compiled when the module is created. Invalid format strings disable tooltips for that module and produce one warning, rather than warnings on every window event.
 
 Formats, separators and configured icons may contain Pango markup. Workspace names, output names, window classes, instances and titles are escaped before substitution, independently of *disable-markup* (which only controls button labels). Workspace-level *{icon}* uses *format-icons* as in button formats; per-window *{icon}* uses *tooltip-window-icons*.
 
-For example, keep buttons compact while listing window titles on hover:
+For example, keep buttons compact while listing window titles on hover. The Firefox rewrite removes only the trailing " — Mozilla Firefox", preserving any em dashes in the page title. For example, "Project — notes — Mozilla Firefox" becomes "Project — notes". Rewrites apply to titles from all applications, so matching the specific suffix avoids stripping unrelated title text.
 
 This example uses Firefox's Wayland app_id "org.mozilla.firefox". Some packages use "firefox" instead; icon keys must match the app_id (or XWayland class) reported by Sway exactly.
 
@@ -211,6 +216,9 @@ This example uses Firefox's Wayland app_id "org.mozilla.firefox". Some packages 
 		"empty": "{name}"
 	},
 	"tooltip-format-window": "{icon} {title} [{instance}]",
+	"tooltip-title-rewrite": {
+		"(.*) — Mozilla Firefox": "$1"
+	},
 	"tooltip-window-icons": {
 		"org.mozilla.firefox": "",
 		"foot": "",

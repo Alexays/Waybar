@@ -2,7 +2,11 @@
 
 #include <fmt/format.h>
 #include <glibmm/markup.h>
+#include <spdlog/spdlog.h>
 
+#include <iterator>
+
+#include "util/regex_input.hpp"
 #include "util/string.hpp"
 
 namespace waybar::modules::sway {
@@ -107,11 +111,38 @@ WorkspaceTooltip::WorkspaceTooltip(const Json::Value& config) {
                        Json::Value(), "", "");
     }
   }
+  const auto& rules = config["tooltip-title-rewrite"];
+  if (rules.isObject()) {
+    for (const auto& key : rules.getMemberNames()) {
+      if (!rules[key].isString()) {
+        continue;
+      }
+      try {
+        title_rules_.emplace_back(std::regex(key, std::regex_constants::icase),
+                                  rules[key].asString());
+      } catch (const std::regex_error& e) {
+        spdlog::warn("Invalid tooltip-title-rewrite rule '{}': {}", key, e.what());
+      }
+    }
+  }
 }
 
 void WorkspaceTooltip::windows(const Json::Value& node, std::vector<std::string>& result) const {
   if (is_view(node)) {
     auto title = node["name"].asString();
+    for (const auto& [rule, replacement] : title_rules_) {
+      try {
+        util::RegexInput input(title);
+        if (std::regex_match(input.begin(), input.end(), rule)) {
+          std::string rewritten;
+          std::regex_replace(std::back_inserter(rewritten), input.begin(), input.end(), rule,
+                             replacement);
+          title = std::move(rewritten);
+        }
+      } catch (const std::regex_error&) {
+        // RegexInput bounds work on untrusted titles; leave expensive matches unchanged.
+      }
+    }
     const auto& app_id = node["app_id"];
     const auto window_class =
         app_id.isString() ? app_id.asString() : node["window_properties"]["class"].asString();
