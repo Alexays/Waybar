@@ -501,12 +501,23 @@ void Workspaces::onWorkspaceIdChanged(std::string const& payload) {
     return;
   }
 
-  if (auto workspace = findWorkspace(oldAddress); workspace != m_workspaces.end()) {
-    spdlog::debug("Changing workspace address from {} to {}", (*workspace)->address(), newAddress);
-    const bool wasActive = (*workspace)->identity().matches(m_activeWorkspaceIdentifier);
-    (*workspace)->setAddress(newAddress);
-    if (wasActive) {
-      m_activeWorkspaceIdentifier = newAddress;
+  // Handle a renumber as the old workspace going away and a new one appearing
+  // instead of renaming the button in place: a persistent-workspaces button
+  // belongs to its number and has to stay there, and the new number has to go
+  // through the same ignore, output and placeholder checks as any new workspace.
+  const bool wasActive = m_activeWorkspaceIdentifier == oldAddress;
+  const Json::Value clientsData = m_ipc.getSocket1JsonReply("clients");
+  onWorkspaceDestroyed(makePayload(oldAddress, ""));
+  onWorkspaceCreated(makePayload(newAddress, ""), clientsData);
+  if (wasActive) {
+    m_activeWorkspaceIdentifier = newAddress;
+  }
+
+  // The windows moved along with the workspace without any window events, so
+  // refresh the window lists of the buttons already on either number.
+  for (const auto& address : {oldAddress, newAddress}) {
+    if (auto workspace = findWorkspace(address); workspace != m_workspaces.end()) {
+      (*workspace)->initializeWindowMap(clientsData);
     }
   }
 

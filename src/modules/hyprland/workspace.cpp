@@ -227,8 +227,6 @@ bool Workspace::handleClicked(GdkEventButton* bt) const {
   return false;
 }
 
-void Workspace::setAddress(std::string const& value) { m_identity.renumber(value); }
-
 void Workspace::initializeWindowMap(const Json::Value& clients_data) {
   m_windowMap.clear();
   for (const auto& client : clients_data) {

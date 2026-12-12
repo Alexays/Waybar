@@ -184,8 +184,8 @@ TEST_CASE("type names round-trip through the parser", "[workspace_order]") {
 
 TEST_CASE("deriving a kind from an address keeps Numbered workspaces numbered",
           "[workspace_order]") {
-  // The invariant `setAddress` relies on: Numbered implies the address yields a
-  // number.
+  // The invariant a persistent-workspaces placeholder relies on: Numbered
+  // implies the address yields a number.
   for (const std::string address : {"1", "2", "10", "4242"}) {
     Json::Value ws;
     ws["address"] = address;
