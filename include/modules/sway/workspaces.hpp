@@ -4,6 +4,7 @@
 #include <gtkmm/button.h>
 #include <gtkmm/label.h>
 
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <unordered_map>
@@ -12,6 +13,7 @@
 #include "bar.hpp"
 #include "client.hpp"
 #include "modules/sway/ipc/client.hpp"
+#include "modules/sway/workspace_tooltip.hpp"
 #include "util/json.hpp"
 #include "util/regex_collection.hpp"
 
@@ -40,7 +42,7 @@ class Workspaces : public AModule, public sigc::trackable {
   void updateWindows(const Json::Value&, std::string&);
   Gtk::Button& addButton(const Json::Value&);
   void onButtonReady(const Json::Value&, Gtk::Button&);
-  std::string getIcon(const std::string&, const Json::Value&);
+  std::string getIcon(const std::string&, const Json::Value&, bool escape_fallback = false);
   std::string getCycleWorkspace(std::vector<Json::Value>::iterator, bool prev) const;
   uint16_t getWorkspaceIndex(const std::string& name) const;
   static std::string trimWorkspaceName(const std::string&);
@@ -55,6 +57,7 @@ class Workspaces : public AModule, public sigc::trackable {
   std::string m_formatWindowSeparator;
   std::vector<std::regex> m_ignoreWorkspaces;
   util::RegexCollection m_windowRewriteRules;
+  std::unique_ptr<WorkspaceTooltip> tooltip_;
   util::JsonParser parser_;
   std::unordered_map<std::string, Gtk::Button> buttons_;
   std::unordered_map<std::string, uint16_t> custom_sort_priorities_;

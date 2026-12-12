@@ -14,7 +14,9 @@ test_src = files(
     'taskbar_dnd.cpp',
     'fit_label.cpp',
     'icon_manager.cpp',
+    'sway_workspace_tooltip.cpp',
     '../src/config.cpp',
+    '../src/modules/sway/workspace_tooltip.cpp',
 )
 
 waybar_test = executable(

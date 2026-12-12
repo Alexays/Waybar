@@ -124,6 +124,25 @@ warp-on-scroll: ++
 	default: " " ++
 	The separator to be used between windows in a workspace.
 
+*tooltip*: ++
+	typeof: bool ++
+	default: true ++
+	Show native per-workspace tooltips on hover.
+
+*tooltips*: ++
+	typeof: object ++
+	Workspace tooltip formats. Supports *{workspace}*, *{name}*, *{index}*, *{output}*, *{icon}* and *{windows}*. *{windows}* uses *tooltip-format-window*, independently of *window-rewrite*. Defaults to "{workspace}:\n{windows}" for occupied workspaces and "{workspace}" for empty ones. An empty format disables the matching tooltip. See *TOOLTIPS* for selection order.
+
+*tooltip-format-window*: ++
+	typeof: string ++
+	default: "{class} — {title}" ++
+	Format for each window in the tooltip. *{title}* is the full window title; *{class}* is the Wayland app_id or XWayland class (empty if unavailable). Does not affect button labels or require *window-rewrite*.
+
+*tooltip-window-separator*: ++
+	typeof: string ++
+	default: "\n" ++
+	Separator between tooltip window entries, with no trailing separator.
+
 *expand*: ++
 	typeof: bool ++
 	default: false ++
@@ -138,6 +157,8 @@ warp-on-scroll: ++
 
 # FORMAT REPLACEMENTS
 
+The following replacements apply to button formats. For tooltip replacements, see *TOOLTIPS*.
+
 *{value}*: Name of the workspace, as defined by sway.
 
 *{name}*: Number stripped from workspace value.
@@ -149,6 +170,44 @@ warp-on-scroll: ++
 *{output}*: Output where the workspace is located.
 
 *{windows}*: Result from window-rewrite
+
+# TOOLTIPS
+
+*{workspace}* is the full workspace name, as defined by Sway. It is available in workspace tooltip formats, not per-window formats. *{name}* is the workspace name with its number stripped. *{index}*, *{output}* and *{icon}* have the same meaning as in button formats. Use "{windows}" alone to omit the workspace heading.
+
+The first configured string matching the following order is used:
+
+- *urgent:<workspace name>*, then *urgent*, when urgent.
+- *focused:<workspace name>*, then *focused*, when focused.
+- Full workspace name, then the name with its number stripped.
+- *visible*, when visible.
+- *empty*, when there are no windows (including empty persistent workspaces).
+- *persistent*, for persistent placeholders.
+- *default*.
+
+If none matches, the built-in occupied or empty format is used. Focus and urgency include nested tiled and floating windows. Tooltip content is refreshed from the Sway tree on workspace and window events, including title changes.
+
+Long tooltip lines are ellipsized at the end instead of wrapping, at approximately 70 characters of width. Line breaks in application-provided fields are replaced by spaces; newlines in configured formats and separators are preserved. Safety limits bound long entries independently so one excessive title does not discard later windows; an overall character and line limit still applies. The underlying title is not shortened before formatting.
+
+Formats are validated when the module is created. Invalid format strings disable tooltips for that module and produce one warning, rather than warnings on every window event.
+
+Formats and separators may contain Pango markup. Workspace names, output names, window classes and titles are escaped before substitution, independently of *disable-markup* (which only controls button labels). Workspace-level *{icon}* uses *format-icons* as in button formats.
+
+For example, keep buttons compact while listing window titles on hover:
+
+```
+"sway/workspaces": {
+	"format": "{icon}",
+	"tooltip": true,
+	"tooltips": {
+		"default": "{name}:\n{windows}",
+		"empty": "{name}"
+	},
+	"tooltip-format-window": "{class} — {title}",
+	"tooltip-window-separator": "\n",
+	"format-icons": {"default": "", "focused": ""}
+}
+```
 
 # ICONS
 
