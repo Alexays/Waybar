@@ -376,6 +376,10 @@ void Workspaces::onEvent(const std::string& ev) {
     } else if (eventName == "renameworkspace") {
       onWorkspaceRenamed(payload);
     } else if (eventName == "windowtitlev2") {
+      if (!windowRewriteConfigUsesTitle() && !m_taskbarWithTitle &&
+          !m_unclassedWindows.contains(splitDoublePayload(payload).first)) {
+        return;
+      }
       onWindowTitleEvent(payload);
     } else if (eventName == "activewindowv2") {
       onActiveWindowChanged(payload);
@@ -548,6 +552,9 @@ void Workspaces::onWindowOpened(std::string const& payload) {
   std::string windowTitle = payload.substr(thirdComma + 1);
 
   bool isActive = m_currentActiveWindowAddress == windowAddress;
+  if (windowClass.empty()) {
+    m_unclassedWindows.insert(windowAddress);
+  }
   m_windowsToCreate.emplace_back(workspaceName, windowAddress, windowClass, windowTitle, isActive);
 }
 
@@ -555,6 +562,7 @@ void Workspaces::onWindowClosed(std::string const& addr) {
   spdlog::trace("Window closed: {}", addr);
   updateWindowCount();
   m_orphanWindowMap.erase(addr);
+  m_unclassedWindows.erase(addr);
 
   // A window closed before the next update must not be inserted from the queues.
   std::erase_if(m_windowsToCreate,
@@ -645,6 +653,12 @@ void Workspaces::onWindowTitleEvent(std::string const& payload) {
       // If the window was queued, rename it in the queue
       if (queuedWindow != m_windowsToCreate.end()) {
         inserter = [queuedWindow](WindowCreationPayload wcp) { *queuedWindow = std::move(wcp); };
+      } else if (m_unclassedWindows.contains(windowAddress)) {
+        // It opened with nothing to show, so it was never stored. Add it now.
+        inserter = [this, address = windowAddress](WindowCreationPayload wcp) {
+          wcp.setActive(m_currentActiveWindowAddress == address);
+          m_windowsToCreate.emplace_back(std::move(wcp));
+        };
       }
     }
   }
@@ -658,6 +672,9 @@ void Workspaces::onWindowTitleEvent(std::string const& payload) {
     });
 
     if (client != clientsData.end() && !client->empty()) {
+      if (!(*client)["class"].asString().empty()) {
+        m_unclassedWindows.erase(windowAddress);
+      }
       (*inserter)({*client});
     }
   }
@@ -916,12 +933,7 @@ auto Workspaces::registerIpc() -> void {
   m_ipc.registerForIPC("urgent", this);
   m_ipc.registerForIPC("configreloaded", this);
 
-  if (windowRewriteConfigUsesTitle() || m_taskbarWithTitle) {
-    spdlog::info(
-        "Registering for Hyprland's 'windowtitlev2' events because a user-defined window "
-        "rewrite rule uses the 'title' field.");
-    m_ipc.registerForIPC("windowtitlev2", this);
-  }
+  m_ipc.registerForIPC("windowtitlev2", this);
   if (m_updateActiveWindow) {
     spdlog::info(
         "Registering for Hyprland's 'activewindowv2' events because 'update-active-window' is set "
