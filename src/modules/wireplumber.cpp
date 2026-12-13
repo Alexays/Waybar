@@ -859,14 +859,12 @@ bool waybar::modules::Wireplumber::handleScroll(GdkEventScroll* e) {
     newVol = pow(newVol / 100.0, 3);
   }
 
+  // Apply the device step in cubic volume. Adding a Bluetooth step of 1/128
+  // directly to linear gain would jump from silence to about 20%.
   if (dir == SCROLL_DIR::UP) {
-    if (volume_ + min_step_ > newVol) {
-      newVol = volume_ + min_step_;
-    }
+    newVol = std::max(newVol, pow(cbrt(volume_) + min_step_, 3));
   } else if (dir == SCROLL_DIR::DOWN) {
-    if (volume_ - min_step_ < newVol) {
-      newVol = volume_ - min_step_;
-    }
+    newVol = std::min(newVol, pow(cbrt(volume_) - min_step_, 3));
   }
 
   if (newVol < 0)
