@@ -101,10 +101,10 @@ Addressed by *sway/workspaces*
 	default: [] ++
 	Defines an explicit ordering for workspace names. Entries earlier in the array appear first. Both full names and the trimmed portion after ":" are matched. Any workspace not listed here falls back to the default ordering (or alphabetical ordering when *alphabetical_sort* is true).
 
-warp-on-scroll: ++
+*warp-on-scroll*: ++
 	typeof: bool ++
 	default: true ++
-	If set to false, you can scroll to cycle through workspaces without mouse warping being enabled. If set to true this behaviour is disabled.
+	When true, Waybar leaves Sway's mouse_warping setting unchanged. When false, Waybar sets mouse_warping to none before switching workspaces by scrolling, then sets it to container after the switch, regardless of its previous value.
 
 *window-rewrite*: ++
 	typeof: object ++
