@@ -308,7 +308,7 @@ Don't specify an output to create multiple bars on the same screen.
 
 ## Rotating modules
 
-When positioning Waybar on the left or right side of the screen, sometimes it's useful to be able to rotate the contents of a module so the text runs vertically. This can be done using the "rotate" property of the module. Example:
+When positioning Waybar on the left or right side of the screen, sometimes it's useful to be able to rotate the contents of a module so the text runs vertically. Modules that support rotation accept a *rotate* value of 0, 90, 180, or 270 degrees. Check the module’s manual page for support. For example, to rotate the clock:
 
 ```
 {
