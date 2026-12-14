@@ -237,7 +237,8 @@ inline struct res exec(const std::string& cmd, const std::string& output_name) {
 
 inline struct res execNoRead(const std::string& cmd) {
   if (cmd.empty()) return {-1, ""};
-  pid_t pid;
+  pid_t pid = -1;
+  ScopeGuard on_early_exit([&pid]() { abandon(nullptr, pid); });
   {
     // A check may write to stdout. Closing a pipe under it causes EPIPE or SIGPIPE,
     // changing the outcome of the very command whose status we need.
@@ -247,7 +248,6 @@ inline struct res execNoRead(const std::string& cmd) {
     pid = spawn(cmd, "", sink.get());
     if (pid < 0) return {-1, ""};
   }
-  ScopeGuard on_early_exit([&pid]() { abandon(nullptr, pid); });
   const int stat = waitForChild(pid);
   pid = -1;
   if (WIFSIGNALED(stat)) return {128 + WTERMSIG(stat), ""};
