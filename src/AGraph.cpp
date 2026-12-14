@@ -10,6 +10,7 @@
 #include <util/command.hpp>
 
 #include "config.hpp"
+#include "util/interval.hpp"
 
 namespace waybar {
 
@@ -19,7 +20,7 @@ AGraph::AGraph(const Json::Value& config, const std::string& name, const std::st
               config["format-alt"].isString() || config["menu"].isString() || enable_click,
               enable_scroll),
       interval_(config_["interval"] == "once"
-                    ? std::chrono::milliseconds::max()
+                    ? util::kIntervalOnce
                     : std::chrono::milliseconds(
                           config_["interval"].isNumeric()
                               ? static_cast<long>(

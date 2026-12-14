@@ -14,26 +14,26 @@
 #include <string_view>
 #include <utility>
 
+#include "util/interval.hpp"
 #include "util/tooltip.hpp"
 
 waybar::modules::Image::Image(const std::string& id, const Json::Value& config)
     : AModule(config, "image", id) {
   strategy_ = getStrategy(id, config, MODULE_CLASS, event_box_, tooltipEnabled());
 
-  const auto once = std::chrono::milliseconds::max();
   if (!config_.isMember("interval") || config_["interval"].isNull() ||
       config_["interval"] == "once") {
-    interval_ = once;
+    interval_ = util::kIntervalOnce;
   } else if (config_["interval"].isNumeric()) {
     const auto interval_seconds = config_["interval"].asDouble();
     if (interval_seconds <= 0) {
-      interval_ = once;
+      interval_ = util::kIntervalOnce;
     } else {
       interval_ = std::chrono::milliseconds(
           static_cast<long>(std::clamp(interval_seconds, 0.001, 1e9) * 1000));
     }
   } else {
-    interval_ = once;
+    interval_ = util::kIntervalOnce;
   }
 
   delayWorker();
