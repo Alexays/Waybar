@@ -62,6 +62,9 @@ samples=()
 echo "::group::soak: $CYCLES cycles of 10 s"
 start=$SECONDS
 for c in $(seq 1 "$CYCLES"); do
+    # Checking kill -0 alone misses a blocked event loop. Keep evidence
+    # from the first unresponsive cycle, while the process is still alive.
+    before_cycle="$(wc -l < "$runs")"
     smoke::signal SIGUSR2 1                     # reload: every bar and module rebuilt
     for _ in 1 2; do kill -s RTMIN+1 "$WAYBAR_PID"; kill -s RTMIN+2 "$WAYBAR_PID"; sleep 0.5; done
     smoke::signal SIGUSR1 1                     # hide
@@ -74,6 +77,18 @@ for c in $(seq 1 "$CYCLES"); do
         for _ in $(seq 1 12); do kill -s RTMIN+1 "$WAYBAR_PID"; sleep 0.5; done
     fi
     smoke::assert_alive || { fail=1; break; }
+    if [ "$(wc -l < "$runs")" -le "$before_cycle" ]; then
+        # Give slow reloads one retry. No additional signals in healthy runs.
+        kill -s RTMIN+1 "$WAYBAR_PID" || { fail=1; break; }
+        sleep 2
+        if [ "$(wc -l < "$runs")" -le "$before_cycle" ]; then
+            echo "::error::no custom/signal progress during cycle $c or retry"
+            ps -L -p "$WAYBAR_PID" -o tid,comm,state,wchan || true
+            ps --ppid "$WAYBAR_PID" -o pid,comm,state,wchan || true
+            fail=1
+            break
+        fi
+    fi
     rss="$(awk '/^VmRSS:/ {print $2}' "/proc/$WAYBAR_PID/status")"
     threads="$(awk '/^Threads:/ {print $2}' "/proc/$WAYBAR_PID/status")"
     fds="$(find "/proc/$WAYBAR_PID/fd" -mindepth 1 | wc -l)"
