@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 
+#include "modules/custom_command.hpp"
 #include "util/scope_guard.hpp"
 #include "util/tooltip.hpp"
 
@@ -44,20 +45,8 @@ waybar::modules::CustomGraph::~CustomGraph() {
 
 void waybar::modules::CustomGraph::delayWorker() {
   thread_ = [this] {
-    bool can_update = true;
-    if (config_["exec-if"].isString()) {
-      setOutput(util::command::execNoRead(config_["exec-if"].asString()));
-      if (output_.exit_code != 0) {
-        can_update = false;
-        dp.emit();
-      }
-    }
-    if (can_update) {
-      if (config_["exec"].isString()) {
-        setOutput(util::command::exec(config_["exec"].asString(), output_name_));
-      }
-      dp.emit();
-    }
+    setOutput(run_custom_command(config_, output_name_));
+    dp.emit();
     thread_.sleep_for(interval_);
   };
 }
@@ -113,20 +102,8 @@ void waybar::modules::CustomGraph::continuousWorker() {
 
 void waybar::modules::CustomGraph::waitingWorker() {
   thread_ = [this] {
-    bool can_update = true;
-    if (config_["exec-if"].isString()) {
-      setOutput(util::command::execNoRead(config_["exec-if"].asString()));
-      if (output_.exit_code != 0) {
-        can_update = false;
-        dp.emit();
-      }
-    }
-    if (can_update) {
-      if (config_["exec"].isString()) {
-        setOutput(util::command::exec(config_["exec"].asString(), output_name_));
-      }
-      dp.emit();
-    }
+    setOutput(run_custom_command(config_, output_name_));
+    dp.emit();
     thread_.sleep();
   };
 }
