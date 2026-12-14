@@ -354,6 +354,16 @@ Json::Value IPC::getSocket1JsonReply(const std::string& rq) {
     return {};
   }
 
+  // Hyprland answers some requests with plain text instead of JSON when it can't
+  // serve them, e.g. "unsafe state" for activeworkspace while no monitor is
+  // focused during an output removal. Treat that as no data instead of a parse
+  // error, which would otherwise disable the module that made the request.
+  const auto start = reply.find_first_not_of(" \t\r\n");
+  if (start == std::string::npos || (reply[start] != '{' && reply[start] != '[')) {
+    spdlog::debug("Hyprland IPC: no JSON for {}: {}", rq, reply);
+    return {};
+  }
+
   return parser_.parse(reply);
 }
 
