@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "util/backlight_brightness.hpp"
+#include "util/string.hpp"
 #include "util/udev_deleter.hpp"
 
 namespace {
@@ -265,14 +266,23 @@ BacklightBackend::BacklightBackend(std::chrono::milliseconds interval,
 
 const BacklightDevice* BacklightBackend::best_device(const std::vector<BacklightDevice>& devices,
                                                      std::string_view preferred_device) {
-  const auto found = std::find_if(
-      devices.begin(), devices.end(),
-      [preferred_device](const BacklightDevice& dev) { return dev.name() == preferred_device; });
-  if (found != devices.end()) {
-    return &(*found);
+  if (!preferred_device.empty()) {
+    const auto exact = std::find_if(
+        devices.begin(), devices.end(),
+        [preferred_device](const BacklightDevice& dev) { return dev.name() == preferred_device; });
+    if (exact != devices.end()) {
+      return &(*exact);
+    }
+
+    const auto matched = std::find_if(devices.begin(), devices.end(),
+                                      [preferred_device](const BacklightDevice& dev) {
+                                        return wildcard_match(preferred_device, dev.name());
+                                      });
+    if (matched != devices.end()) {
+      return &(*matched);
+    }
   }
 
-  // No device was explicitly configured (or the configured name did not match).
   // Automatic selection must keep preferring a screen backlight (the "backlight"
   // subsystem) so that a keyboard-backlight LED, now that the "leds" subsystem is
   // also enumerated, is never accidentally picked as the default. Only fall back

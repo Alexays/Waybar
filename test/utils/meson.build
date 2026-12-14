@@ -48,6 +48,14 @@ test_src += files(
 
 test_src += files('utf8_string.cpp', '../../src/util/utf8_string.cpp')
 
+if libudev.found() and (is_linux or libepoll.found())
+  test_dep += [giomm, libudev, thread_dep]
+  if libepoll.found()
+    test_dep += libepoll
+  endif
+  test_src += files('backlight_selection.cpp', '../../src/util/backlight_backend.cpp')
+endif
+
 utils_test = executable(
     'utils_test',
     test_src,

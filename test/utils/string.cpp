@@ -74,3 +74,23 @@ TEST_CASE("hyprland activelayout payload split", "[string]") {
     REQUIRE(layoutOf("at-translated-set-2-keyboard,English (US)") == "English (US)");
   }
 }
+
+TEST_CASE("wildcard_match", "[string]") {
+  REQUIRE(wildcard_match("ddcci6", "ddcci6"));
+  REQUIRE_FALSE(wildcard_match("ddcci", "ddcci6"));
+  REQUIRE(wildcard_match("", ""));
+  REQUIRE_FALSE(wildcard_match("", "ddcci6"));
+  REQUIRE(wildcard_match("*", ""));
+  REQUIRE(wildcard_match("ddcci*", "ddcci"));
+  REQUIRE(wildcard_match("ddcci*", "ddcci12"));
+  REQUIRE_FALSE(wildcard_match("ddcci*", "intel_backlight"));
+  REQUIRE(wildcard_match("*_backlight", "intel_backlight"));
+  REQUIRE(wildcard_match("ddcci**", "ddcci6"));
+  REQUIRE(wildcard_match("ddcci?", "ddcci6"));
+  REQUIRE_FALSE(wildcard_match("ddcci?", "ddcci"));
+  REQUIRE_FALSE(wildcard_match("ddcci?", "ddcci12"));
+  REQUIRE(wildcard_match("*?backlight", "intel_backlight"));
+  REQUIRE_FALSE(wildcard_match("DDCCI*", "ddcci6"));
+  REQUIRE_FALSE(wildcard_match("ddcci*", "x-ddcci6"));
+  REQUIRE_FALSE(wildcard_match("ddcci[68]", "ddcci6"));
+}
