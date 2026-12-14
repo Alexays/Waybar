@@ -186,6 +186,12 @@ void Host::proxyReady(GObject* src, GAsyncResult* res, gpointer data) {
   }
   host->retry_count_ = 0;
   host->watcher_ = watcher;
+  // Connect before registering: an item that registers while RegisterStatusNotifierHost is in
+  // flight is announced by a signal that arrives before the reply, and the property change that
+  // adds it to RegisteredStatusNotifierItems can arrive after it. addRegisteredItem ignores an
+  // item seen both ways.
+  g_signal_connect(host->watcher_, "item-registered", G_CALLBACK(&Host::itemRegistered), data);
+  g_signal_connect(host->watcher_, "item-unregistered", G_CALLBACK(&Host::itemUnregistered), data);
   sn_watcher_call_register_host(host->watcher_, host->object_path_.c_str(), host->cancellable_,
                                 &Host::registerHost, data);
 }
@@ -207,8 +213,6 @@ void Host::registerHost(GObject* src, GAsyncResult* res, gpointer data) {
     spdlog::error("Host: {}", error->message);
     return;
   }
-  g_signal_connect(host->watcher_, "item-registered", G_CALLBACK(&Host::itemRegistered), data);
-  g_signal_connect(host->watcher_, "item-unregistered", G_CALLBACK(&Host::itemUnregistered), data);
   auto* items = sn_watcher_dup_registered_items(host->watcher_);
   if (items != nullptr) {
     spdlog::info("Host: Found {} pre-registered SNI items", g_strv_length(items));
