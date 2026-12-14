@@ -11,6 +11,7 @@ test_dep = [
 test_src = files(
     'main.cpp',
     'config.cpp',
+    'sway_title_events.cpp',
     'taskbar_dnd.cpp',
     'fit_label.cpp',
     'icon_manager.cpp',

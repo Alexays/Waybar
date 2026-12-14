@@ -103,9 +103,12 @@ Workspaces::Workspaces(const std::string& id, const Bar& bar, const Json::Value&
     window.signal_scroll_event().connect(sigc::mem_fun(*this, &Workspaces::handleScroll));
   }
   // Launch worker
-  ipc_.setWorker([this] {
+  const auto titles = config_["window-rewrite"].isObject() || config_["on-update"].isString()
+                          ? TitleUpdates::All
+                          : TitleUpdates::Ignore;
+  ipc_.setWorker([this, titles] {
     try {
-      ipc_.handleEvents(IPC_GET_TREE);
+      ipc_.handleEvents(IPC_GET_TREE, titles);
     } catch (const std::exception& e) {
       spdlog::error("Workspaces: {}", e.what());
     }
