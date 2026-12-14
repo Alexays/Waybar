@@ -21,6 +21,7 @@
 #include <string_view>
 
 #include "util/scope_guard.hpp"
+#include "util/scoped_fd.hpp"
 #include "util/sleeper_thread.hpp"
 
 extern std::mutex reap_mtx;
@@ -101,11 +102,10 @@ inline bool readLine(FILE* fp, std::string& line) {
   return found;
 }
 
-inline int close(FILE* fp, pid_t pid) {
+inline int waitForChild(pid_t pid) {
   int stat = -1;
   pid_t ret;
 
-  fclose(fp);
   do {
     ret = waitpid(pid, &stat, WCONTINUED | WUNTRACED);
 
@@ -127,11 +127,18 @@ inline int close(FILE* fp, pid_t pid) {
   return stat;
 }
 
+inline int close(FILE* fp, pid_t pid) {
+  fclose(fp);
+  return waitForChild(pid);
+}
+
+inline pid_t spawn(const std::string& cmd, const std::string& output_name, int stdout_fd);
+
 inline FILE* open(const std::string& cmd, int& pid, const std::string& output_name) {
   if (cmd == "") return nullptr;
   // Module workers are stopped with pthread_cancel() (SleeperThread::stop()). A cancel request
   // that is pending when the worker forks is inherited by the child, which then acts on it at its
-  // first cancellation point (close() below) instead of reaching execlp(): it unwinds the copy of
+  // first cancellation point instead of reaching execlp(): it unwinds the copy of
   // the worker's stack, and the exit of its only thread runs exit(0) with Waybar's static
   // destructors. The parent is cancelled before close() calls waitpid(), so that child is left a
   // zombie. Keep cancellation disabled until the pid and the pipe are handed back; the child
@@ -147,13 +154,22 @@ inline FILE* open(const std::string& cmd, int& pid, const std::string& output_na
     return nullptr;
   }
 
+  pid = spawn(cmd, output_name, fd[1]);
+  ::close(fd[1]);
+  if (pid < 0) {
+    ::close(fd[0]);
+    return nullptr;
+  }
+  return fdopen(fd[0], "r");
+}
+
+// Call with cancellation disabled until the parent owns the child pid.
+inline pid_t spawn(const std::string& cmd, const std::string& output_name, int stdout_fd) {
   pid_t child_pid = fork();
 
   if (child_pid < 0) {
     spdlog::error("Unable to exec cmd {}, error {}", cmd.c_str(), strerror(errno));
-    ::close(fd[0]);
-    ::close(fd[1]);
-    return nullptr;
+    return -1;
   }
 
   if (!child_pid) {
@@ -162,21 +178,24 @@ inline FILE* open(const std::string& cmd, int& pid, const std::string& output_na
     sigfillset(&mask);
     // Reset sigmask
     err = pthread_sigmask(SIG_UNBLOCK, &mask, nullptr);
-    if (err != 0) spdlog::error("pthread_sigmask in open failed: {}", strerror(err));
+    if (err != 0) spdlog::error("pthread_sigmask in spawn failed: {}", strerror(err));
     // Kill child if Waybar exits
     int deathsig = SIGTERM;
 #ifdef __linux__
     if (prctl(PR_SET_PDEATHSIG, deathsig) != 0) {
-      spdlog::error("prctl(PR_SET_PDEATHSIG) in open failed: {}", strerror(errno));
+      spdlog::error("prctl(PR_SET_PDEATHSIG) in spawn failed: {}", strerror(errno));
     }
 #endif
 #ifdef __FreeBSD__
     if (procctl(P_PID, 0, PROC_PDEATHSIG_CTL, reinterpret_cast<void*>(&deathsig)) == -1) {
-      spdlog::error("procctl(PROC_PDEATHSIG_CTL) in open failed: {}", strerror(errno));
+      spdlog::error("procctl(PROC_PDEATHSIG_CTL) in spawn failed: {}", strerror(errno));
     }
 #endif
-    ::close(fd[0]);
-    dup2(fd[1], 1);
+    if (stdout_fd == STDOUT_FILENO) {
+      if (fcntl(stdout_fd, F_SETFD, 0) == -1) _exit(kExecFailureExitCode);
+    } else if (dup2(stdout_fd, STDOUT_FILENO) == -1) {
+      _exit(kExecFailureExitCode);
+    }
     setInheritedFdsCloexec();
     setpgid(child_pid, child_pid);
     if (!output_name.empty()) {
@@ -184,13 +203,10 @@ inline FILE* open(const std::string& cmd, int& pid, const std::string& output_na
     }
     execlp("/bin/sh", "sh", "-c", cmd.c_str(), (char*)0);
     const int saved_errno = errno;
-    spdlog::error("execlp(/bin/sh) failed in open: {}", strerror(saved_errno));
+    spdlog::error("execlp(/bin/sh) failed in spawn: {}", strerror(saved_errno));
     _exit(kExecFailureExitCode);
-  } else {
-    ::close(fd[1]);
   }
-  pid = child_pid;
-  return fdopen(fd[0], "r");
+  return child_pid;
 }
 
 // Cleanup for exec()/execNoRead() when they are left early, which in practice means the worker was
@@ -220,14 +236,22 @@ inline struct res exec(const std::string& cmd, const std::string& output_name) {
 }
 
 inline struct res execNoRead(const std::string& cmd) {
-  int pid;
-  auto fp = command::open(cmd, pid, "");
-  if (!fp) return {-1, ""};
-  pid_t pending_pid = pid;
-  ScopeGuard on_early_exit([&pending_pid]() { abandon(nullptr, pending_pid); });
-  auto stat = command::close(fp, pid);
-  pending_pid = -1;
-  return {WEXITSTATUS(stat), ""};
+  if (cmd.empty()) return {-1, ""};
+  pid_t pid = -1;
+  ScopeGuard on_early_exit([&pid]() { abandon(nullptr, pid); });
+  {
+    // A check may write to stdout. Closing a pipe under it causes EPIPE or SIGPIPE,
+    // changing the outcome of the very command whose status we need.
+    CancellationGuard cancel_lock;
+    ScopedFd sink(::open("/dev/null", O_WRONLY | O_CLOEXEC));
+    if (sink.get() < 0) return {-1, ""};
+    pid = spawn(cmd, "", sink.get());
+    if (pid < 0) return {-1, ""};
+  }
+  const int stat = waitForChild(pid);
+  pid = -1;
+  if (WIFSIGNALED(stat)) return {128 + WTERMSIG(stat), ""};
+  return {WIFEXITED(stat) ? WEXITSTATUS(stat) : -1, ""};
 }
 
 inline int32_t forkExec(const std::string& cmd, const std::string& output_name) {
