@@ -464,7 +464,7 @@ Gtk::Button& Workspaces::addButton(const Json::Value& node) {
   button.set_relief(Gtk::RELIEF_NONE);
   button.get_style_context()->add_class("workspace-index-" + node["num"].asString());
   if (!config_["disable-click"].asBool()) {
-    button.signal_pressed().connect([this, node] {
+    button.signal_clicked().connect([this, node] {
       try {
         if (node["target_output"].isString()) {
           ipc_.sendCmd(IPC_COMMAND,
