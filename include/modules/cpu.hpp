@@ -7,12 +7,12 @@
 #include <tuple>
 #include <vector>
 
-#include "ALabel.hpp"
+#include "AIconLabel.hpp"
 #include "util/sleeper_thread.hpp"
 
 namespace waybar::modules {
 
-class Cpu : public ALabel {
+class Cpu : public AIconLabel {
  public:
   Cpu(const std::string&, const Json::Value&);
   auto update() -> void override;
