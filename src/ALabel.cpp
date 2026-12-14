@@ -8,6 +8,7 @@
 #include <util/command.hpp>
 
 #include "config.hpp"
+#include "util/interval.hpp"
 #include "util/tooltip.hpp"
 
 namespace waybar {
@@ -25,7 +26,7 @@ ALabel::ALabel(const Json::Value& config, const std::string& name, const std::st
       // two types of custom scripts. Fixes #4521.
       interval_(
           config_["interval"] == "once"
-              ? std::chrono::milliseconds::max()
+              ? util::kIntervalOnce
               : std::chrono::milliseconds(
                     (config_["interval"].isNumeric()
                          ? (config_["interval"].asDouble() > 0
