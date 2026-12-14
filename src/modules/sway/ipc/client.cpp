@@ -255,13 +255,18 @@ void Ipc::handleEvent() {
   }
 }
 
-void Ipc::handleEvents(uint32_t type) {
+void Ipc::handleEvents(uint32_t type, TitleUpdates titles) {
   try {
     struct pollfd pfd{.fd = fd_event_, .events = POLLIN, .revents = 0};
     size_t events = 0;
+    bool refresh = false;
     do {
-      Ipc::recv(fd_event_);
+      const auto event = Ipc::recv(fd_event_);
+      refresh = refresh || needsTreeRefresh(event.type, event.payload, titles);
     } while (++events < max_events_per_query_ && ::poll(&pfd, 1, 0) > 0);
+    if (!refresh) {
+      return;
+    }
   } catch (const std::exception& e) {
     if (!running_) {
       return;

@@ -26,9 +26,10 @@ Window::Window(const std::string& id, const Bar& bar, const Json::Value& config)
   // Get Initial focused window
   getTree();
   // Launch worker
-  ipc_.setWorker([this] {
+  const auto titles = config_["on-update"].isString() ? TitleUpdates::All : TitleUpdates::Focused;
+  ipc_.setWorker([this, titles] {
     try {
-      ipc_.handleEvents(IPC_GET_TREE);
+      ipc_.handleEvents(IPC_GET_TREE, titles);
     } catch (const std::exception& e) {
       spdlog::error("Window: {}", e.what());
       spdlog::trace("Window::Window exception");

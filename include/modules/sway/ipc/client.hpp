@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "ipc.hpp"
+#include "title_events.hpp"
 #include "util/SafeSignal.hpp"
 #include "util/scoped_fd.hpp"
 #include "util/sleeper_thread.hpp"
@@ -33,8 +34,8 @@ class Ipc {
   void sendCmd(uint32_t type, const std::string& payload = "");
   void subscribe(const std::string& payload);
   void handleEvent();
-  // Waits for events and answers all those that have arrived with one query of `type`.
-  void handleEvents(uint32_t type);
+  // Coalesce a batch into one query unless it contains only irrelevant title changes.
+  void handleEvents(uint32_t type, TitleUpdates titles = TitleUpdates::All);
   void setWorker(std::function<void()>&& func);
 
  protected:
