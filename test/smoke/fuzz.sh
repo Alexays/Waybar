@@ -45,6 +45,27 @@ run_case "embedded icon device" '{"exec":"printf %s \\\\0icon\\\\1f/dev/ptmx\\\\
 run_case "long line"         '{"exec":"printf %05000d 0","interval":"once"}'
 run_case "long rotated line" '{"exec":"printf %05000d 0","interval":"once","rotate":90}'
 
+# A check that writes more than a pipe buffer must still be able to succeed.
+# Ignore SIGPIPE so a broken pipe makes dd report an ordinary write error.
+echo "::group::fuzz: exec-if uses the command's actual exit status"
+cfg="$(mktemp --suffix=.json)"
+cat > "$cfg" <<'EOF'
+{ "layer": "top", "modules-center": ["custom/noisy", "custom/interrupted"],
+  "custom/noisy": {
+    "exec-if": "trap '' PIPE; dd if=/dev/zero bs=65536 count=64 2>/dev/null",
+    "exec": "touch \"$XDG_RUNTIME_DIR/check-passed\"", "interval": "once" },
+  "custom/interrupted": {
+    "exec-if": "kill -TERM $$",
+    "exec": "touch \"$XDG_RUNTIME_DIR/check-interrupted\"", "interval": "once" } }
+EOF
+smoke::launch_waybar "$cfg" "$DIR/style.css" 4
+smoke::assert_alive || fail=1
+smoke::assert_clean_exit || fail=1
+if [ ! -f "$XDG_RUNTIME_DIR/check-passed" ] || [ -f "$XDG_RUNTIME_DIR/check-interrupted" ]; then
+    echo "::error::unexpected exec-if outcome"; fail=1
+fi
+echo "::endgroup::"
+
 # image module: the path printed by exec is data and must never be shell-expanded.
 echo "::group::fuzz: image exec output with command substitution"
 marker="$(mktemp -u)"
