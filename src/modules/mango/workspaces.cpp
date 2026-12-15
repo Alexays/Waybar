@@ -1,5 +1,6 @@
 #include "modules/mango/workspaces.hpp"
 
+#include <glibmm/markup.h>
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -208,11 +209,15 @@ void Workspaces::updateButtonState(Gtk::Button& button, const Json::Value& tag,
     style->remove_class("current_output");
 
   uint64_t idx = tag["index"].asUInt64();
-  std::string name = std::to_string(idx);
+  std::string value = std::to_string(idx);
+  // Use the name set via "mmsg tag-rename"; fall back to the index.
+  std::string tag_name = tag["name"].isString() ? tag["name"].asString() : value;
+  if (!config_["disable-markup"].asBool()) tag_name = Glib::Markup::escape_text(tag_name);
+  std::string name = value;
   if (config_["format"].isString()) {
     name = fmt::format(fmt::runtime(config_["format"].asString()),
-                       fmt::arg("icon", getIcon(name, tag)), fmt::arg("value", name),
-                       fmt::arg("name", name), fmt::arg("index", idx),
+                       fmt::arg("icon", getIcon(tag_name, tag)), fmt::arg("value", value),
+                       fmt::arg("name", tag_name), fmt::arg("index", idx),
                        fmt::arg("output", monitor["name"].asString()));
   }
 
@@ -245,6 +250,8 @@ std::string Workspaces::getIcon(const std::string& value, const Json::Value& tag
   if (tag["client_count"].asInt() == 0 && icons["empty"]) return icons["empty"].asString();
 
   std::string idx = std::to_string(tag["index"].asUInt());
+  // if (icons[name]) return icons[name].asString();
+  if (icons[value]) return icons[value].asString();
   if (icons[idx]) return icons[idx].asString();
   if (icons["default"]) return icons["default"].asString();
   return value;
