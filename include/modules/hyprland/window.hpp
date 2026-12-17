@@ -24,6 +24,7 @@ class Window : public waybar::AAppIconLabel, public EventHandler {
     int windows = 0;
     std::string last_window;
     std::string last_window_title;
+    bool special = false;
 
     static auto parse(const Json::Value& value) -> Workspace;
   };
