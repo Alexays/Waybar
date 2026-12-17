@@ -357,27 +357,21 @@ Json::Value IPC::getSocket1JsonReply(const std::string& rq) {
   return parser_.parse(reply);
 }
 
-bool IPC::isLuaConfigProvider(const std::string& systemInfo) {
-  // Hyprland reports which config manager it actually loaded in "systeminfo",
-  // as a "configProvider: lua" / "configProvider: hyprlang" line. That is the
-  // authoritative signal: the version alone is not enough, because Hyprland
-  // only uses the Lua manager when the config file name ends in ".lua", so a
-  // >= 0.54 instance started with a traditional hyprland.conf still speaks the
-  // legacy dispatch protocol. The field landed together with the Lua config
-  // manager in 0.55, so its absence means the instance predates Lua support
-  // entirely and necessarily speaks the legacy protocol.
+bool IPC::isLuaConfigProvider(const std::string& status) {
+  // Hyprland 0.55 and 0.56 can load either config manager, so the version
+  // alone cannot tell us which dispatch syntax to use.
   static constexpr std::string_view key = "configProvider:";
 
-  const size_t keyPos = systemInfo.find(key);
+  const size_t keyPos = status.find(key);
   if (keyPos == std::string::npos) {
     return false;
   }
 
   const size_t valuePos = keyPos + key.size();
-  const size_t lineEnd = systemInfo.find('\n', valuePos);
+  const size_t lineEnd = status.find('\n', valuePos);
   const std::string value = lineEnd == std::string::npos
-                                ? systemInfo.substr(valuePos)
-                                : systemInfo.substr(valuePos, lineEnd - valuePos);
+                                ? status.substr(valuePos)
+                                : status.substr(valuePos, lineEnd - valuePos);
 
   return trim(value) == "lua";
 }
@@ -387,14 +381,13 @@ bool IPC::isLuaProtocol() {
     return *s_luaProtocolDetected_;
   }
 
-  // The query is read-only, so detection has none of the side effects of an
-  // actual dispatch probe.
+  // "status" has included configProvider since Lua support landed in 0.55.
+  // "systeminfo" also runs lspci, which can wake a suspended GPU and stall Hyprland.
   bool luaProto = false;
   try {
-    luaProto = isLuaConfigProvider(getSocket1Reply("systeminfo"));
+    luaProto = isLuaConfigProvider(getSocket1Reply("status"));
   } catch (const std::exception& e) {
-    spdlog::warn("Hyprland IPC: could not read systeminfo ({}), assuming legacy protocol",
-                 e.what());
+    spdlog::warn("Hyprland IPC: could not read status ({}), assuming legacy protocol", e.what());
   }
 
   if (luaProto) {

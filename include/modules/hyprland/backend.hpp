@@ -40,7 +40,7 @@ class IPC {
   static std::filesystem::path getSocketFolder(const char* instanceSig);
 
   /// Dispatch a Hyprland command. Automatically uses the correct protocol
-  /// (legacy text or Lua-based) depending on the running Hyprland version.
+  /// (legacy text or Lua-based) depending on the active config manager.
   static std::string dispatch(const std::string& dispatcher, const std::string& arg);
 
   /// Build a Lua-format dispatch command string.
@@ -53,10 +53,10 @@ class IPC {
   /// Resolved once from the config manager it reports, then cached.
   static bool isLuaProtocol();
 
-  /// Whether a "systeminfo" reply reports the Lua config manager. An absent
+  /// Whether a "status" reply reports the Lua config manager. An absent
   /// "configProvider:" field means the instance predates the Lua config
   /// manager (< 0.55) and therefore speaks the legacy protocol.
-  static bool isLuaConfigProvider(const std::string& systemInfo);
+  static bool isLuaConfigProvider(const std::string& status);
 
   static std::optional<bool> s_luaProtocolDetected_;  // cached detection result
 

@@ -33,23 +33,6 @@ class IPCTestHelper : public hyprland::IPC {
   using hyprland::IPC::isLuaProtocol;
 };
 
-// Trimmed but otherwise verbatim "systeminfo" reply from Hyprland 0.56.1.
-constexpr auto kSystemInfoLua = R"(
-Hyprland 0.56.1 built from branch v0.56.1 at commit deadbeef clean.
-Date: Mon Jul 27 16:33:49 2026
-Tag: v0.56.1, commits: 7643
-
-Libraries:
-Hyprutils: built against 0.14.0, system has 0.14.0
-
-os-release: Fedora Linux 43
-
-plugins:
-  no plugins loaded
-
-configProvider: lua
-)";
-
 std::size_t countOpenFds() {
 #if defined(__linux__)
   std::size_t count = 0;
@@ -307,8 +290,8 @@ TEST_CASE("dispatch throws when Hyprland is not running", "[dispatch]") {
 }
 
 TEST_CASE("isLuaConfigProvider reads the config manager Hyprland loaded", "[isLuaConfigProvider]") {
-  SECTION("realistic systeminfo reply reports the Lua manager") {
-    REQUIRE(IPCTestHelper::isLuaConfigProvider(kSystemInfoLua) == true);
+  SECTION("status reports the Lua manager") {
+    REQUIRE(IPCTestHelper::isLuaConfigProvider("\nconfigProvider: lua\nbackend: drm\n") == true);
   }
 
   SECTION("lua") { REQUIRE(IPCTestHelper::isLuaConfigProvider("configProvider: lua\n") == true); }
@@ -319,23 +302,17 @@ TEST_CASE("isLuaConfigProvider reads the config manager Hyprland loaded", "[isLu
     REQUIRE(IPCTestHelper::isLuaConfigProvider("configProvider: hyprlang\n") == false);
   }
 
-  // A >= 0.55 instance started with a traditional hyprland.conf keeps the
-  // legacy parser, which is exactly the case the version heuristic got wrong.
-  SECTION("legacy manager inside a full reply") {
-    std::string info{kSystemInfoLua};
-    info.replace(info.find("configProvider: lua"), std::strlen("configProvider: lua"),
-                 "configProvider: hyprlang");
-    REQUIRE(IPCTestHelper::isLuaConfigProvider(info) == false);
+  SECTION("status reports the legacy manager") {
+    REQUIRE(IPCTestHelper::isLuaConfigProvider("\nconfigProvider: hyprlang\nbackend: drm\n") ==
+            false);
   }
 
   SECTION("an unrecognised manager is not treated as Lua") {
     REQUIRE(IPCTestHelper::isLuaConfigProvider("configProvider: something-else\n") == false);
   }
 
-  // The field ships together with the Lua config manager (0.55), so replies
-  // without it come from instances that only speak the legacy protocol.
-  SECTION("absent field means a pre-Lua instance, hence legacy") {
-    REQUIRE(IPCTestHelper::isLuaConfigProvider("Hyprland 0.41.2\nTag: v0.41.2\n") == false);
+  SECTION("pre-Lua versions do not recognize the status request") {
+    REQUIRE(IPCTestHelper::isLuaConfigProvider("unknown request") == false);
   }
 
   SECTION("empty reply") { REQUIRE(IPCTestHelper::isLuaConfigProvider("") == false); }
@@ -355,7 +332,7 @@ TEST_CASE("isLuaConfigProvider tolerates formatting variations", "[isLuaConfigPr
   }
 
   SECTION("last line without a trailing newline") {
-    REQUIRE(IPCTestHelper::isLuaConfigProvider("plugins:\nconfigProvider: lua") == true);
+    REQUIRE(IPCTestHelper::isLuaConfigProvider("backend: drm\nconfigProvider: lua") == true);
   }
 
   SECTION("empty value is not Lua") {
