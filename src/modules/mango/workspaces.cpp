@@ -252,8 +252,8 @@ std::string Workspaces::getIcon(const std::string& value, const Json::Value& tag
   std::string idx = std::to_string(tag["index"].asUInt());
   // if (icons[name]) return icons[name].asString();
   if (icons[value]) return icons[value].asString();
-  if (icons[idx]) return icons[idx].asString();
   if (icons["default"]) return icons["default"].asString();
+  if (icons[idx]) return icons[idx].asString();
   return value;
 }
 
