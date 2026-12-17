@@ -34,6 +34,7 @@ Window::Window(const std::string& id, const Bar& bar, const Json::Value& config)
   m_ipc.registerForIPC("movewindow", this);
   m_ipc.registerForIPC("changefloatingmode", this);
   m_ipc.registerForIPC("fullscreen", this);
+  m_ipc.registerForIPC("activespecial", this);
   windowIpcUniqueLock.unlock();
 }
 
@@ -104,6 +105,7 @@ auto Window::update() -> void {
   setClass("floating", allFloating_);
   setClass("swallowing", swallowing_);
   setClass("fullscreen", fullscreen_);
+  setClass("special", workspace_.special);
 
   // lastSoloClass_ is only ever a class this module added, so nothing else is removed
   if (soloClass_ != lastSoloClass_) {
@@ -171,7 +173,9 @@ auto Window::getActiveWorkspace(const std::string& monitorName) -> Workspace {
             .last_window_title = "",
         };
       }
-      return Workspace::parse(*workspace);
+      auto result = Workspace::parse(*workspace);
+      result.special = special.has_value();
+      return result;
     };
   };
 

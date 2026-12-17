@@ -105,3 +105,5 @@ window widget:
 - *window#waybar.fullscreen* When there is a fullscreen window in the workspace;
   useful with Hyprland's *fullscreen, 1* mode
 - *window#waybar.swallowing* When there is a swallowed window in the workspace
+- *window#waybar.special* When a special workspace (scratchpad) is shown on the
+  monitor; with *separate-outputs*, only on that monitor's bar
