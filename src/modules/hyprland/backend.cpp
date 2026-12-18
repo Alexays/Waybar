@@ -382,7 +382,6 @@ bool IPC::isLuaProtocol() {
   }
 
   // "status" has included configProvider since Lua support landed in 0.55.
-  // "systeminfo" also runs lspci, which can wake a suspended GPU and stall Hyprland.
   bool luaProto = false;
   try {
     luaProto = isLuaConfigProvider(getSocket1Reply("status"));
