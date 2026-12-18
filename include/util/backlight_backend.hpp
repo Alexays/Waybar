@@ -14,14 +14,6 @@
 #include "util/backend_common.hpp"
 #include "util/sleeper_thread.hpp"
 
-#define GET_BEST_DEVICE(varname, backend, preferred_device)          \
-  decltype((backend).devices_) __devices;                            \
-  {                                                                  \
-    std::scoped_lock<std::mutex> lock((backend).udev_thread_mutex_); \
-    __devices = (backend).devices_;                                  \
-  }                                                                  \
-  auto varname = (backend).best_device(__devices, preferred_device);
-
 namespace waybar::util {
 
 class BacklightDevice {
@@ -52,33 +44,34 @@ class BacklightDevice {
 
 class BacklightBackend {
  public:
-  BacklightBackend(std::chrono::milliseconds interval, std::function<void()> on_updated_cb = NOOP);
+  BacklightBackend(std::chrono::milliseconds interval, std::string preferred_device,
+                   std::function<void()> on_updated_cb = NOOP);
 
-  // const inline BacklightDevice *get_best_device(std::string_view preferred_device);
+  std::optional<BacklightDevice> get_best_device();
   const BacklightDevice* get_previous_best_device();
 
   void set_previous_best_device(const BacklightDevice* device);
 
-  void set_brightness(const std::string& preferred_device, ChangeType change_type, double step,
-                      double minimum);
+  void set_brightness(ChangeType change_type, double step, double minimum);
 
-  void set_scaled_brightness(const std::string& preferred_device, int brightness);
-  int get_scaled_brightness(const std::string& preferred_device);
+  void set_scaled_brightness(int brightness);
+  int get_scaled_brightness();
 
   bool is_login_proxy_initialized() const { return static_cast<bool>(login_proxy_); }
 
+ private:
   static const BacklightDevice* best_device(const std::vector<BacklightDevice>& devices,
                                             std::string_view);
 
   std::vector<BacklightDevice> devices_;
   std::mutex udev_thread_mutex_;
 
- private:
   void set_brightness_internal(const std::string& device_name, int brightness, int max_brightness,
                                const std::string& subsystem = "backlight");
 
   std::function<void()> on_updated_cb_;
   std::chrono::milliseconds polling_interval_;
+  const std::string preferred_device_;
 
   std::optional<BacklightDevice> previous_best_;
   // thread must destruct before shared data
