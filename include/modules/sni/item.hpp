@@ -97,7 +97,11 @@ class Item : public sigc::trackable {
   Glib::RefPtr<Gdk::Pixbuf> getIconByName(const std::string& name, int size);
   double getScaledIconSize();
   static void onMenuDestroyed(Item* self, GObject* old_menu_pointer);
+  static void onPropertiesChanged(GDBusProxy* proxy, GVariant* changed, GStrv invalidated,
+                                  gpointer data);
+  void setMenuPath(const std::string& path);
   void makeMenu();
+  void destroyMenu();
   bool hasMenuLayout() const;
   bool handleClick(GdkEventButton* const& /*ev*/);
   bool handleScroll(GdkEventScroll* const&);

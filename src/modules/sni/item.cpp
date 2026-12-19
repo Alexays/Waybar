@@ -109,6 +109,13 @@ Item::Item(const std::string& bn, const std::string& op, const Json::Value& conf
 }
 
 Item::~Item() {
+  if (proxy_) {
+    g_signal_handlers_disconnect_by_data(proxy_->gobj(), this);
+  }
+  destroyMenu();
+}
+
+void Item::destroyMenu() {
   if (this->gtk_menu != nullptr) {
     this->gtk_menu->popdown();
     this->gtk_menu->detach();
@@ -147,12 +154,20 @@ void Item::onConfigure(GdkEventConfigure* ev) { this->updateImage(); }
 
 // The proxy caches whatever the item announces, of any name and size, and nothing reads it. A raw
 // handler: glibmm's signal_properties_changed() unpacks the names into a collating std::map.
-static void dropChangedProperties(GDBusProxy* proxy, GVariant* changed, GStrv /*invalidated*/,
-                                  gpointer /*data*/) {
+// Menu has no SNI change signal, so PropertiesChanged is the only way to learn a new path.
+void Item::onPropertiesChanged(GDBusProxy* proxy, GVariant* changed, GStrv /*invalidated*/,
+                               gpointer data) {
+  auto* self = static_cast<Item*>(data);
   GVariantIter iter;
   const gchar* name = nullptr;
+  GVariant* value = nullptr;
   g_variant_iter_init(&iter, changed);
-  while (g_variant_iter_next(&iter, "{&sv}", &name, nullptr)) {
+  while (g_variant_iter_next(&iter, "{&sv}", &name, &value)) {
+    if (g_strcmp0(name, "Menu") == 0 && (g_variant_is_of_type(value, G_VARIANT_TYPE_OBJECT_PATH) ||
+                                         g_variant_is_of_type(value, G_VARIANT_TYPE_STRING))) {
+      self->setMenuPath(g_variant_get_string(value, nullptr));
+    }
+    g_variant_unref(value);
     g_dbus_proxy_set_cached_property(proxy, name, nullptr);
   }
 }
@@ -171,8 +186,7 @@ void Item::proxyReady(Glib::RefPtr<Gio::AsyncResult>& result) {
     for (const auto& name : cached_properties) {
       this->proxy_->set_cached_property(name, Glib::VariantBase());
     }
-    g_signal_connect(proxy_->gobj(), "g-properties-changed", G_CALLBACK(dropChangedProperties),
-                     nullptr);
+    g_signal_connect(proxy_->gobj(), "g-properties-changed", G_CALLBACK(onPropertiesChanged), this);
 
     this->proxy_->signal_signal().connect(sigc::mem_fun(*this, &Item::onSignal));
 
@@ -293,10 +307,7 @@ void Item::setProperty(const std::string& name, Glib::VariantBase& value) {
     } else if (name == "IconThemePath") {
       icon_theme_path = get_variant<std::string>(value);
     } else if (name == "Menu") {
-      menu = get_variant<std::string>(value);
-      // Create the menu as soon as the path is known: libdbusmenu fetches the layout
-      // asynchronously, and a menu popped up before that completes renders empty.
-      makeMenu();
+      setMenuPath(get_variant<std::string>(value));
     } else if (name == "ItemIsMenu") {
       item_is_menu = get_variant<bool>(value);
     }
@@ -816,6 +827,19 @@ static GDBusMessage* filterMenuLayout(GDBusConnection* /*connection*/, GDBusMess
   g_dbus_message_set_body(error, g_variant_new("(s)", reason.c_str()));
   g_object_unref(message);
   return error;
+}
+
+void Item::setMenuPath(const std::string& path) {
+  if (path == menu && gtk_menu != nullptr) {
+    return;
+  }
+  // A menu built for the old path keeps asking it for its layout (e.g. Yubico Authenticator
+  // starts with "/" and moves to its real path right after)
+  destroyMenu();
+  menu = path;
+  // Create the menu as soon as the path is known: libdbusmenu fetches the layout
+  // asynchronously, and a menu popped up before that completes renders empty.
+  makeMenu();
 }
 
 void Item::makeMenu() {
