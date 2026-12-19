@@ -84,6 +84,28 @@ fi
 kill "$ITEM_PID" 2>/dev/null || true
 echo "oversized menu layout refused, main loop stays responsive"
 
+# --- Menu path changed after registration (#5572) ----------------------------
+# Menu has no SNI change signal: an item that moves its menu away from "/" only
+# announces it with PropertiesChanged, and the layout must be fetched there.
+# "race" moves it right after the first GetAll reply, "move" a second later.
+for mode in race move; do
+    moved="$(mktemp)"
+    "$item" 3 "$mode" > "$moved" &
+    MOVE_PID=$!
+    trap 'kill $MOVE_PID 2>/dev/null || true; smoke::stop' EXIT
+    for _ in $(seq 1 20); do
+        grep -q "GetLayout /Menu" "$moved" && break
+        sleep 0.5
+    done
+    if ! grep -q "GetLayout /Menu" "$moved"; then
+        echo "::error::tray menu not fetched at the new Menu path ($mode)"; fail=1
+    fi
+    kill "$MOVE_PID" 2>/dev/null || true
+    wait "$MOVE_PID" 2>/dev/null || true
+done
+smoke::assert_alive || fail=1
+echo "menu fetched at the new path after a Menu change"
+
 smoke::assert_clean_exit || fail=1
 [ "$fail" = 0 ] || { echo "::error::tray tier failed"; exit 1; }
 echo "tray tier passed"
