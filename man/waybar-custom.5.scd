@@ -282,6 +282,10 @@ Under the premise that interval is not defined, you can use the signal and updat
 - *<class>* can be set by the script. For more information see *return-type*
 - *.flat* and *.text-button* are always applied to the module's label.
 - *.image-button* is always applied to the module's image (see *image-path*/*image-name*).
+- With *image-path* or *image-name* set, *#custom-<name>* and its classes move to a box
+  holding the image and the label. Text properties such as *font-family* and *font-size*
+  then reach the label only by inheritance, and a rule like *\* { font-size: 13px; }*
+  overrides them. Style the text with *#custom-<name> label* instead.
 
 # CONTINUOUS SCRIPTS
 
