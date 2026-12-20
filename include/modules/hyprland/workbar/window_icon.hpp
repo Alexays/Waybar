@@ -4,6 +4,7 @@
 #include <gtkmm/image.h>
 
 #include "modules/hyprland/workbar/model.hpp"
+#include "util/icon_loader.hpp"
 
 namespace waybar::modules::hyprland::workbar {
 
@@ -11,7 +12,7 @@ class Widget;
 
 class WindowIcon : public Gtk::Button {
  public:
-  explicit WindowIcon(const WindowState& window);
+  WindowIcon(const WindowState& window, const IconLoader& icon_loader, int icon_size);
 
   void setWindow(const WindowState& window);
 
@@ -23,6 +24,8 @@ class WindowIcon : public Gtk::Button {
  private:
   void focusWindow();
   ::waybar::modules::hyprland::workbar::Widget* workbarWidget();
+  const IconLoader& icon_loader_;
+  int icon_size_;
   Gtk::Image image_;
   WindowState window_;
 

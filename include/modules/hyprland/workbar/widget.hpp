@@ -8,12 +8,13 @@
 
 #include "modules/hyprland/workbar/model.hpp"
 #include "modules/hyprland/workbar/workspace_button.hpp"
+#include "util/icon_loader.hpp"
 
 namespace waybar::modules::hyprland::workbar {
 
 class Widget : public Gtk::Box {
  public:
-  Widget();
+  Widget(const IconLoader& icon_loader, int icon_size);
   static Widget* instance();
   WorkspaceButton* workspaceAt(int x, int y);
   void setWorkspaces(const WorkspaceList& workspaces);
@@ -24,6 +25,8 @@ class Widget : public Gtk::Box {
  private:
   void clearWorkspaces();
   static Widget* instance_;
+  const IconLoader& icon_loader_;
+  int icon_size_;
   std::unordered_map<int, std::unique_ptr<WorkspaceButton>> workspaces_;
   bool dragging_ = false;
   WindowState dragged_window_;

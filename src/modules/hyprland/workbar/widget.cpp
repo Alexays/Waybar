@@ -12,7 +12,8 @@ namespace waybar::modules::hyprland::workbar {
 
 Widget* Widget::instance_ = nullptr;
 
-Widget::Widget() : Gtk::Box(Gtk::ORIENTATION_HORIZONTAL) {
+Widget::Widget(const IconLoader& icon_loader, int icon_size)
+    : Gtk::Box(Gtk::ORIENTATION_HORIZONTAL), icon_loader_(icon_loader), icon_size_(icon_size) {
   instance_ = this;
   show_all();
 }
@@ -38,7 +39,7 @@ void Widget::setWorkspaces(const WorkspaceList& workspaces) {
       continue;
     }
 
-    auto button = std::make_unique<WorkspaceButton>(ws);
+    auto button = std::make_unique<WorkspaceButton>(ws, icon_loader_, icon_size_);
 
     pack_start(*button, Gtk::PACK_SHRINK);
 

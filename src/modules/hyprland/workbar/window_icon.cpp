@@ -1,12 +1,6 @@
 #include "modules/hyprland/workbar/window_icon.hpp"
 
 #include <gdk/gdk.h>
-#include <gtkmm/icontheme.h>
-
-#include <chrono>
-#include <cstdlib>
-#include <thread>
-
 #include "modules/hyprland/backend.hpp"
 #include "modules/hyprland/workbar/drag_state.hpp"
 #include "modules/hyprland/workbar/widget.hpp"
@@ -33,7 +27,8 @@ void WindowIcon::focusWindow() {
   IPC::dispatch("focuswindow", "address:" + window_.address);
 }
 
-WindowIcon::WindowIcon(const WindowState& window) {
+WindowIcon::WindowIcon(const WindowState& window, const IconLoader& icon_loader, int icon_size)
+    : icon_loader_(icon_loader), icon_size_(icon_size) {
   add(image_);
 
   get_style_context()->add_class("window-icon");
@@ -49,20 +44,11 @@ WindowIcon::WindowIcon(const WindowState& window) {
 }
 
 void WindowIcon::setWindow(const WindowState& window) {
-  auto theme = Gtk::IconTheme::get_default();
-
-  try {
-    auto pixbuf = theme->load_icon(
-        theme->has_icon(window.class_name) ? window.class_name : "application-x-executable",
-        64,  // load a large icon
-        Gtk::ICON_LOOKUP_FORCE_SIZE);
-
-    auto scaled = pixbuf->scale_simple(16, 16, Gdk::INTERP_BILINEAR);
-
-    image_.set(scaled);
-
-  } catch (...) {
+  auto app_info = IconLoader::get_app_info_from_app_id_list(window.class_name);
+  if (!app_info && !window.title.empty()) {
+    app_info = IconLoader::get_app_info_from_app_id_list(window.title);
   }
+  icon_loader_.image_load_icon(image_, app_info, icon_size_);
 
   window_ = window;
 

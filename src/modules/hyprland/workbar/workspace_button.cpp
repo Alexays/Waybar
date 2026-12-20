@@ -7,11 +7,14 @@ namespace waybar::modules::hyprland::workbar {
 
 int WorkspaceButton::id() const { return number_.workspaceId(); }
 
-WorkspaceButton::WorkspaceButton(const WorkspaceState& workspace)
+WorkspaceButton::WorkspaceButton(const WorkspaceState& workspace, const IconLoader& icon_loader,
+                                 int icon_size)
     : Gtk::Box(Gtk::ORIENTATION_HORIZONTAL),
-      number_(workspace.id),
+      icon_loader_(icon_loader),
+      icon_size_(icon_size),
       box_(Gtk::ORIENTATION_HORIZONTAL),
-      icons_(Gtk::ORIENTATION_HORIZONTAL) {
+      icons_(Gtk::ORIENTATION_HORIZONTAL),
+      number_(workspace.id) {
   get_style_context()->add_class("workspace");
 
   box_.get_style_context()->add_class("workspace-content");
@@ -62,7 +65,7 @@ void WorkspaceButton::setWorkspace(const WorkspaceState& workspace) {
       continue;
     }
 
-    auto icon = std::make_unique<WindowIcon>(window);
+    auto icon = std::make_unique<WindowIcon>(window, icon_loader_, icon_size_);
 
     icons_.pack_start(*icon, Gtk::PACK_SHRINK);
     icon->show();
