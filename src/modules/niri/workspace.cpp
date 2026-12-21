@@ -32,6 +32,18 @@ Workspace::Workspace(const Json::Value& workspace_data, Workspaces& manager)
   button_.set_relief(Gtk::RELIEF_NONE);
   button_.get_style_context()->add_class("niri-workspace");
 
+  // GtkButton raises its input window over its children every time it is mapped, so once the
+  // workspace button is hidden and shown again (current-only) it takes every click meant for the
+  // taskbar buttons inside it. Put it back under them, after GtkButton's own map.
+  const auto& taskbar_cfg = manager_.config()["workspace-taskbar"];
+  if (taskbar_cfg.isObject() && taskbar_cfg["enable"].asBool()) {
+    button_.signal_map().connect(
+        [this] {
+          if (auto window = button_.get_event_window()) window->lower();
+        },
+        true);
+  }
+
   if (!manager_.config()["disable-click"].asBool()) {
     const auto ws_id = id_;
     button_.signal_pressed().connect([ws_id] {

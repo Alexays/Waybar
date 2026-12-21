@@ -157,7 +157,42 @@ step 'close'
 step 'layout'
 "${A11Y[@]}" "kb German"
 compositor_gone "ws 1*"
-unset NIRI_SOCKET
+
+# Taskbar clicks, which the fake logs. With current-only the workspace button is
+# hidden and shown again on every switch, and its icons must still get the clicks
+# (#5575). Each workspace has one window, so its icon is in the middle of the bar.
+POINTER="$(mktemp -d)"
+smoke::build_pointer_click "$POINTER"
+export FAKE_IPC_ACTIONS; FAKE_IPC_ACTIONS="$(mktemp)"
+# click_expect ACTION [BUTTON]: clicks the middle of the bar, niri must get ACTION
+click_expect() {
+    local got=""
+    : > "$FAKE_IPC_ACTIONS"
+    "$POINTER/pointer_click" $((WIDTH / 2)) 15 "$WIDTH" "$HEIGHT" "${2:-0x110}"
+    for _ in $(seq 1 12); do
+        got="$(cat "$FAKE_IPC_ACTIONS")"
+        [ "$got" = "$1" ] && { echo "✓ click sent $1"; return 0; }
+        sleep 0.25
+    done
+    echo "::error::click sent '${got:-nothing}', expected '$1'"; return 1
+}
+start_fake niri "$NIRI_SOCKET"
+launch niri-taskbar '{
+  "layer": "top", "position": "top", "height": 30,
+  "modules-center": ["niri/workspaces"],
+  "niri/workspaces": {"current-only": true, "workspace-taskbar": {"enable": true}}
+}'
+click_expect '{"FocusWindow":{"id":4}}'
+step 'workspace 2'
+click_expect '{"FocusWindow":{"id":5}}'
+step 'workspace 1'
+click_expect '{"FocusWindow":{"id":4}}'
+click_expect '{"CloseWindow":{"id":4}}' 0x112  # BTN_MIDDLE
+echo exit >&"${FAKE[1]}"
+wait "$FAKE_PID" || true
+FAKE_PID=""
+smoke::assert_clean_exit
+unset NIRI_SOCKET FAKE_IPC_ACTIONS
 
 # --- mango: "watch all-monitors" snapshots of the nine tags -----------------
 export MANGO_INSTANCE_SIGNATURE="$XDG_RUNTIME_DIR/mango.sock"

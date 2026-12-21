@@ -17,14 +17,8 @@ smoke::setup
 smoke::start_compositor
 trap smoke::stop EXIT
 
-# The headless backend has no input device: a virtual pointer gives the seat one.
 CLICK="$(mktemp -d)"
-wayland-scanner client-header "$DIR/wlr-virtual-pointer-unstable-v1.xml" \
-    "$CLICK/wlr-virtual-pointer-unstable-v1-client-protocol.h"
-wayland-scanner private-code "$DIR/wlr-virtual-pointer-unstable-v1.xml" "$CLICK/protocol.c"
-# shellcheck disable=SC2046
-gcc -I"$CLICK" "$DIR/pointer_click.c" "$CLICK/protocol.c" -o "$CLICK/pointer_click" \
-    $(pkg-config --cflags --libs wayland-client)
+smoke::build_pointer_click "$CLICK"
 
 CX=$((WIDTH / 2)); CY=15
 

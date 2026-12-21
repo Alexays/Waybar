@@ -235,7 +235,8 @@ class Niri(Fake):
     """niri: JSON requests, one per connection; "EventStream" turns it into an event stream.
 
     Like niri, the output always ends with one empty workspace, and an empty
-    workspace that is not the last one goes away once it loses focus.
+    workspace that is not the last one goes away once it loses focus. Action
+    requests are appended to the file $FAKE_IPC_ACTIONS, one JSON line each.
     """
 
     def __init__(self, paths):
@@ -274,6 +275,13 @@ class Niri(Fake):
 
     def request(self, conn):
         request = json.loads(read_line(conn))
+        if isinstance(request, dict) and "Action" in request:
+            # Clicks on the bar: logged, not applied
+            with open(os.environ.get("FAKE_IPC_ACTIONS", os.devnull), "a") as log:
+                log.write(json.dumps(request["Action"], separators=(",", ":")) + "\n")
+            conn.sendall(self.frame({"Ok": "Handled"}))
+            conn.close()
+            return
         if request != "EventStream":
             conn.sendall(self.frame({"Err": "unsupported request"}))
             conn.close()
