@@ -107,6 +107,17 @@ smoke::launch_waybar() {
 
 smoke::log() { cat "$SMOKE_LOG" 2>/dev/null || true; }
 
+# smoke::build_pointer_click <dir>: builds <dir>/pointer_click (see pointer_click.c). The headless
+# backend has no input device: a virtual pointer gives the seat one.
+smoke::build_pointer_click() {
+    local xml="$SMOKE_DIR/wlr-virtual-pointer-unstable-v1.xml"
+    wayland-scanner client-header "$xml" "$1/wlr-virtual-pointer-unstable-v1-client-protocol.h" || return
+    wayland-scanner private-code "$xml" "$1/protocol.c" || return
+    # shellcheck disable=SC2046
+    gcc -I"$1" "$SMOKE_DIR/pointer_click.c" "$1/protocol.c" -o "$1/pointer_click" \
+        $(pkg-config --cflags --libs wayland-client)
+}
+
 smoke::assert_alive() {
     if ! kill -0 "$WAYBAR_PID" 2>/dev/null; then
         echo "::error::waybar exited early (crashed on startup)"
