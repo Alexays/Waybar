@@ -38,6 +38,9 @@ class JsonParser {
     // Use local CharReaderBuilder for thread safety - the IPC singleton's
     // parser can be called concurrently from multiple module threads
     Json::CharReaderBuilder readerBuilder;
+    // Comments are still accepted, but jsoncpp would attach them to the values and write them back
+    // when serializing, e.g. into the config entries passed to cffi modules
+    readerBuilder["collectComments"] = false;
     auto reader = std::unique_ptr<Json::CharReader>(readerBuilder.newCharReader());
     if (!reader->parse(json->data(), json->data() + json->size(), &root, &errs)) {
       throw std::runtime_error("Error parsing JSON: " + errs);
