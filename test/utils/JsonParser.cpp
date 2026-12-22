@@ -43,3 +43,27 @@ TEST_CASE("Json with chinese characters", "[json]") {
     REQUIRE(jsonValue["test"].asString() == "你好");
   }
 }
+
+TEST_CASE("Json with comments", "[json]") {
+  SECTION("Comments do not end up in serialized values") {
+    // cffi modules get their config values from toStyledString()
+    std::string stringToTest = R"({
+      "before": "a", // same line
+      // line
+      "string": "b // kept",
+      /* block */
+      "number": 5,
+      "object": {
+        // nested
+        "key": "c"
+      }
+      // last
+    })";
+    waybar::util::JsonParser parser;
+    Json::Value jsonValue = parser.parse(stringToTest);
+    REQUIRE(jsonValue["before"].toStyledString() == "\"a\"\n");
+    REQUIRE(jsonValue["string"].toStyledString() == "\"b // kept\"\n");
+    REQUIRE(jsonValue["number"].toStyledString() == "5\n");
+    REQUIRE(jsonValue["object"].toStyledString().find("nested") == std::string::npos);
+  }
+}
