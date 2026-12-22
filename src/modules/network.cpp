@@ -1171,6 +1171,10 @@ bool waybar::modules::Network::associatedOrJoined(struct nlattr** bss) {
 }
 
 auto waybar::modules::Network::getInfo() -> void {
+  // Without nl80211 (no wireless driver loaded) there is no Wi-Fi state to query.
+  if (nl80211_id_ < 0) {
+    return;
+  }
   struct nl_msg* nl_msg = nlmsg_alloc();
   if (nl_msg == nullptr) {
     return;
