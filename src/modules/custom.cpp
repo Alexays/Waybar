@@ -294,6 +294,12 @@ auto waybar::modules::Custom::update() -> void {
   // Call parent update
   AIconLabel::update();
 
+  // A label without an icon fills the module like a plain ALabel, which centres its
+  // text in a vertical bar. Next to an embedded icon it keeps its natural width.
+  if (module_widget_ == &label_) {
+    box_.child_property_expand(label_) = !image_.get_visible();
+  }
+
   // Show a configured image-path/image-name image after the base update() so
   // AIconLabel::update()'s icon gate cannot re-hide it. Leave the embedded-icon
   // and "icon" cases to the base class (they have no image-path/image-name).
