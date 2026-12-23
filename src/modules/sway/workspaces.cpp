@@ -479,7 +479,8 @@ Gtk::Button& Workspaces::addButton(const Json::Value& node) {
                          fmt::format("[workspace=\"^{}$\"] move workspace to output current; "
                                      "workspace number {} \"{}\"",
                                      node["name"].asString(), flag, node["name"].asString()));
-          } else if (node["num"].asInt() >= 0) {
+          } else if (node["num"].asInt() >= 0 &&
+                     node["name"].asString() == std::to_string(node["num"].asInt())) {
             ipc_.sendCmd(IPC_COMMAND,
                          fmt::format(workspace_switch_number_cmd_, flag, node["num"].asInt()));
           } else {
