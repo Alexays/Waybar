@@ -53,9 +53,9 @@ Workspace::Workspace(const Json::Value& workspace_data, Workspaces& manager)
           request["workspace"] = name_;
         } else {
           request["workspace"] = index_;
-        }
-        if (!output_.empty()) {
-          request["output"] = output_;
+          if (!output_.empty()) {
+            request["output"] = output_;
+          }
         }
 
         IPC::send(request);
