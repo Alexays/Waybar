@@ -94,7 +94,8 @@ If no sorting option is enabled, workspaces are sorted by output and index.
 
 *workspace-taskbar*: ++
 	typeof: object ++
-	Contains settings for the workspace taskbar, which displays app icons within each workspace.
+	Contains settings for the workspace taskbar, which displays app icons within each workspace. ++
+	When enabled, the icons replace the workspace label, so *format* and the *window-rewrite* settings have no visible effect. To show both, add a second instance of the module (see *EXAMPLES*).
 
 	*enable*: ++
 		typeof: bool ++
@@ -178,10 +179,25 @@ on the focused output when *enable-bar-scroll* is enabled.
 
 ```
 "umbriel/workspaces": {
-    "format": "{icon}",
     "workspace-taskbar": {
         "enable": true,
         "icon-size": 18
+    }
+}
+```
+
+Workspace numbers followed by the app icons of the active workspace:
+
+```
+"modules-left": ["umbriel/workspaces", "umbriel/workspaces#apps"],
+"umbriel/workspaces": {
+    "format": "{index}"
+},
+"umbriel/workspaces#apps": {
+    "current-only": true,
+    "disable-click": true,
+    "workspace-taskbar": {
+        "enable": true
     }
 }
 ```
