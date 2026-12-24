@@ -245,11 +245,9 @@ void Item::setProperty(const std::string& name, Glib::VariantBase& value) {
         }
         if (!tooltip.title.empty()) {
           icon_id = tooltip.title.lowercase();
-          setCustomIcon(icon_id);
         }
-      } else {
-        setCustomIcon(icon_id);
       }
+      setCustomIcon(icon_id);
 
       // Check if this item should be hidden
       if (IconManager::instance().isHidden(icon_id)) {
