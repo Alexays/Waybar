@@ -61,6 +61,8 @@ Addressed by *tray*
 	Key: name of item. ++
 	Value: integer, higher value means to place this item to the right.
 
+For chrome_status_icon_1 items, the key in *icons* and *orders* is the tooltip title in lowercase, or the ID if there is none.
+
 Note: custom *icons* only work with actual image files, not font-based icons. They
 might not work for some Electron apps (see https://github.com/electron/electron/issues/40936).
 
