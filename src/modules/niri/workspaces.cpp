@@ -303,8 +303,8 @@ std::string Workspaces::getIcon(const std::string& value, const Json::Value& ws)
   if (!icons) return value;
 
   if (ws["is_urgent"].asBool() && icons["urgent"]) return icons["urgent"].asString();
-  if (ws["is_active"].asBool() && icons["active"]) return icons["active"].asString();
   if (ws["is_focused"].asBool() && icons["focused"]) return icons["focused"].asString();
+  if (ws["is_active"].asBool() && icons["active"]) return icons["active"].asString();
   if (ws["active_window_id"].isNull() && icons["empty"]) return icons["empty"].asString();
 
   if (ws["name"]) {
