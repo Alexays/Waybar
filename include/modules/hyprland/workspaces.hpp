@@ -123,6 +123,8 @@ class Workspaces : public AModule, public EventHandler {
   void onWindowOpened(std::string const& payload);
   void onWindowClosed(std::string const& addr);
   void onWindowMoved(std::string const& payload);
+  // Removes a window from the clients of the workspaces waiting to be created and returns it.
+  Json::Value takeQueuedClient(WindowAddress const& addr);
 
   void onWindowTitleEvent(std::string const& payload);
   void onActiveWindowChanged(WindowAddress const& payload);
@@ -142,6 +144,8 @@ class Workspaces : public AModule, public EventHandler {
 
   // Update methods
   void doUpdate();
+  // Runs doUpdate() on the GTK main thread after a delay, and again later if it fails.
+  void scheduleUpdate(unsigned int delay_ms);
   void removeWorkspacesToRemove();
   void createWorkspacesToCreate();
   static std::vector<std::string> getVisibleWorkspaces();

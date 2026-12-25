@@ -244,8 +244,14 @@ void IPC::parseIPC(const std::string& ev) {
   std::unique_lock lock(callbackMutex_);
 
   for (auto& [eventname, handler] : callbacks_) {
-    if (eventname == request) {
+    if (eventname != request) {
+      continue;
+    }
+    // One module failing, e.g. on an unusable reply, must not hide the event from the others.
+    try {
       handler->onEvent(ev);
+    } catch (std::exception& e) {
+      spdlog::warn("Failed to handle IPC message: {}, reason: {}", ev, e.what());
     }
   }
 }

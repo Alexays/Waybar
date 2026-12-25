@@ -49,6 +49,9 @@ class IPC {
  protected:
   static std::filesystem::path socketFolder_;
 
+  /// Hands an event to every handler registered for it.
+  void parseIPC(const std::string& ev);
+
   /// Detect whether the running Hyprland uses the Lua-based IPC protocol.
   /// Resolved once from the config manager it reports, then cached.
   static bool isLuaProtocol();
@@ -64,7 +67,6 @@ class IPC {
   void socketListener();
   bool readEvents(const char* his, bool reconnected);
   void notifyReconnect();
-  void parseIPC(const std::string&);
 
   std::thread ipcThread_;
   std::mutex callbackMutex_;
