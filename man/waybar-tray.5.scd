@@ -16,6 +16,12 @@ Addressed by *tray*
 	typeof: integer ++
 	Defines the size of the tray icons.
 
+*icon-theme*: ++
+	typeof: string ++
+	The name of the icon theme used for the tray icons. If omitted, the system default will be used. ++
+	Icons from this theme, the themes it inherits from and GTK's fallback themes (hicolor and Adwaita) are preferred over icons the items bring along. ++
+	Items that send an image or a file path instead of an icon name are not affected.
+
 *show-passive-items*: ++
 	typeof: bool ++
 	default: false ++
