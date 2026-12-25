@@ -13,6 +13,7 @@
 #include <chrono>
 #include <cstring>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -31,6 +32,7 @@ class IPCTestHelper : public hyprland::IPC {
   using hyprland::IPC::buildLuaDispatch;
   using hyprland::IPC::isLuaConfigProvider;
   using hyprland::IPC::isLuaProtocol;
+  using hyprland::IPC::parseIPC;
 };
 
 // Trimmed but otherwise verbatim "systeminfo" reply from Hyprland 0.56.1.
@@ -228,6 +230,24 @@ TEST_CASE("Event listener reconnects when Hyprland drops it", "[socketListener]"
   close(server);
   unsetenv("HYPRLAND_INSTANCE_SIGNATURE");
   fs::remove_all(tempDir, ec);
+}
+
+TEST_CASE("An event reaches the other modules when one fails on it", "[parseIPC]") {
+  struct FailingHandler : hyprland::EventHandler {
+    void onEvent(const std::string&) override { throw std::runtime_error("bad reply"); }
+  } failing;
+  struct Handler : hyprland::EventHandler {
+    void onEvent(const std::string&) override { ++events; }
+    int events = 0;
+  } handler;
+
+  unsetenv("HYPRLAND_INSTANCE_SIGNATURE");
+  IPCTestHelper ipc;
+  ipc.registerForIPC("closewindow", &failing);
+  ipc.registerForIPC("closewindow", &handler);
+
+  CHECK_NOTHROW(ipc.parseIPC("closewindow>>55d1a00003"));
+  REQUIRE(handler.events == 1);
 }
 
 // --- Tests for new Lua IPC dispatch functions ---

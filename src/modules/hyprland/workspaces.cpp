@@ -175,8 +175,8 @@ void Workspaces::doUpdate() {
 
   removeWorkspacesToRemove();
   createWorkspacesToCreate();
-  updateWorkspaceStates();
   updateWindowCount();
+  updateWorkspaceStates();
   sortWorkspaces();
 
   bool anyWindowCreated = updateWindowsToCreate();
@@ -248,6 +248,16 @@ void Workspaces::initializeWorkspaces() {
   // get all current workspaces
   auto const workspacesJson = m_ipc.getSocket1JsonReply("workspaces");
   auto const clientsJson = m_ipc.getSocket1JsonReply("clients");
+
+  // Workspaces persistent by config are kept rather than recreated, so refresh their windows here.
+  if (clientsJson.isArray()) {
+    for (auto& workspace : m_workspaces) {
+      if (workspace->isPersistentConfig()) {
+        workspace->initializeWindowMap(clientsJson);
+        workspace->setActiveWindow(m_currentActiveWindowAddress);
+      }
+    }
+  }
 
   for (const auto& workspaceJson : workspacesJson) {
     const auto identity = parseWorkspaceIdentity(workspaceJson);
@@ -530,7 +540,6 @@ void Workspaces::onMonitorFocused(std::string const& payload) {
 
 void Workspaces::onWindowOpened(std::string const& payload) {
   spdlog::trace("Window opened: {}", payload);
-  updateWindowCount();
   const auto firstComma = payload.find(',');
   const auto secondComma =
       firstComma == std::string::npos ? std::string::npos : payload.find(',', firstComma + 1);
@@ -551,27 +560,31 @@ void Workspaces::onWindowOpened(std::string const& payload) {
   m_windowsToCreate.emplace_back(workspaceName, windowAddress, windowClass, windowTitle, isActive);
 }
 
-void Workspaces::onWindowClosed(std::string const& addr) {
-  spdlog::trace("Window closed: {}", addr);
-  updateWindowCount();
-  m_orphanWindowMap.erase(addr);
-
-  // A window closed before the next update must not be inserted from the queues.
-  std::erase_if(m_windowsToCreate,
-                [&addr](auto const& window) { return window.getAddress() == addr; });
+Json::Value Workspaces::takeQueuedClient(WindowAddress const& addr) {
   const std::string jsonWindowAddress = fmt::format("0x{}", addr);
+  Json::Value client;
   for (auto& [_, clientsData] : m_workspacesToCreate) {
     if (!clientsData.isArray()) {
       continue;
     }
     for (Json::ArrayIndex i = 0; i < clientsData.size(); ++i) {
       if (clientsData[i]["address"].asString() == jsonWindowAddress) {
-        Json::Value removed;
-        clientsData.removeIndex(i, &removed);
+        clientsData.removeIndex(i, &client);
         break;
       }
     }
   }
+  return client;
+}
+
+void Workspaces::onWindowClosed(std::string const& addr) {
+  spdlog::trace("Window closed: {}", addr);
+  m_orphanWindowMap.erase(addr);
+
+  // A window closed before the next update must not be inserted from the queues.
+  std::erase_if(m_windowsToCreate,
+                [&addr](auto const& window) { return window.getAddress() == addr; });
+  takeQueuedClient(addr);
 
   for (auto& workspace : m_workspaces) {
     if (workspace->closeWindow(addr)) {
@@ -582,10 +595,12 @@ void Workspaces::onWindowClosed(std::string const& addr) {
 
 void Workspaces::onWindowMoved(std::string const& payload) {
   spdlog::trace("Window moved: {}", payload);
-  updateWindowCount();
   auto [windowAddress, _, workspaceName] = splitTriplePayload(payload);
 
   WindowRepr windowRepr;
+
+  // A queued workspace must not bring the window back where it was before the move.
+  const Json::Value queuedClient = takeQueuedClient(windowAddress);
 
   // If the window was still queued to be created, just change its destination
   // and exit
@@ -613,6 +628,10 @@ void Workspaces::onWindowMoved(std::string const& payload) {
   if (!windowRepr.empty()) {
     m_orphanWindowMap.erase(windowAddress);
     m_windowsToCreate.emplace_back(workspaceName, windowAddress, windowRepr);
+  } else if (!queuedClient.isNull()) {
+    m_windowsToCreate.emplace_back(workspaceName, windowAddress, queuedClient["class"].asString(),
+                                   queuedClient["title"].asString(),
+                                   m_currentActiveWindowAddress == windowAddress);
   }
 }
 
@@ -1107,13 +1126,26 @@ auto Workspaces::update() -> void {
   } else {
     m_debounceStart = now;
   }
+  scheduleUpdate(7);
+}
+
+void Workspaces::scheduleUpdate(unsigned int delay_ms) {
   m_debounceTimer = Glib::signal_timeout().connect(
       [this]() {
-        doUpdate();
+        try {
+          doUpdate();
+        } catch (const std::exception& e) {
+          // An exception leaving a GLib callback aborts the bar. The next event may be far off, so
+          // try again rather than keep showing the old state until then.
+          spdlog::warn("Failed to refresh hyprland/workspaces, trying again: {}", e.what());
+          m_debounceStart = std::chrono::steady_clock::now();
+          scheduleUpdate(1000);
+          return false;
+        }
         AModule::update();
         return false;
       },
-      7);
+      delay_ms);
 }
 
 void Workspaces::updateWindowCount() {
