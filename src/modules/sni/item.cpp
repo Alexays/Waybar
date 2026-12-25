@@ -732,6 +732,14 @@ static std::string findIconInThemePath(const std::string& theme_path, const std:
 }
 
 Glib::RefPtr<Gdk::Pixbuf> Item::getIconByName(const std::string& name, int request_size) {
+  // A theme chosen for the tray, including its fallback to hicolor and Adwaita, is preferred over
+  // the icons an item brings along
+  if (const auto& icon_theme = host_.iconTheme()) {
+    if (auto icon_info = icon_theme->lookup_icon(name, request_size, Gtk::ICON_LOOKUP_FORCE_SIZE)) {
+      bool is_symbolic = false;
+      return icon_info.load_symbolic(event_box.get_style_context(), is_symbolic);
+    }
+  }
   if (!icon_theme_path.empty()) {
     auto file = findIconInThemePath(icon_theme_path, name, request_size);
     auto pixbuf = file.empty() ? Glib::RefPtr<Gdk::Pixbuf>() : loadIconFromFile(file, request_size);

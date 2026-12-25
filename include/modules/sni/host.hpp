@@ -3,6 +3,7 @@
 #include <dbus-status-notifier-watcher.h>
 #include <giomm.h>
 #include <glibmm/refptr.h>
+#include <gtkmm/icontheme.h>
 #include <json/json.h>
 
 #include <tuple>
@@ -24,6 +25,9 @@ class Host {
                        const std::function<void(std::unique_ptr<Item>&)>& on_remove);
 
   void reorderItems();
+
+  // The theme set with "icon-theme", or null
+  const Glib::RefPtr<Gtk::IconTheme>& iconTheme() const { return icon_theme_; }
 
  private:
   void busAcquired(const Glib::RefPtr<Gio::DBus::Connection>&, const Glib::ustring&);
@@ -65,6 +69,7 @@ class Host {
   const std::function<void()> on_reorder_;
 
   ItemOrderMap orders_;
+  Glib::RefPtr<Gtk::IconTheme> icon_theme_;
   const std::function<void()> on_update_;
 };
 

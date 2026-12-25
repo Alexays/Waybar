@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tier 4: tray input from session-bus clients. Waybar is the
 # StatusNotifierWatcher, so any client can register items with it.
+# Also checks that icon-theme picks the icon drawn for an item.
 # Needs a session bus and gcc with gio-2.0 for the fake item (tray_item.c):
 #   dbus-run-session -- test/smoke/tray.sh
 set -euo pipefail
@@ -83,6 +84,39 @@ if ! grep -q "Ignoring the tray menu" "$SMOKE_LOG"; then
 fi
 kill "$ITEM_PID" 2>/dev/null || true
 echo "oversized menu layout refused, main loop stays responsive"
+
+smoke::assert_clean_exit || fail=1
+
+# --- icon-theme ---------------------------------------------------------------
+# The theme's icon for the fake item is plain red, a color nothing else has here.
+XDG_DATA_HOME="$(mktemp -d)"
+export XDG_DATA_HOME
+theme="$XDG_DATA_HOME/icons/smoke-tray"
+mkdir -p "$theme/16x16"
+printf '[Icon Theme]\nName=smoke-tray\nDirectories=16x16\n\n[16x16]\nSize=16\n' > "$theme/index.theme"
+convert -size 16x16 xc:red "PNG32:$theme/16x16/dialog-information.png"
+cat > "$cfg" <<EOF
+{ "layer": "top", "position": "top", "height": 30, "modules-right": ["tray"],
+  "tray": { "icon-size": 16, "icon-theme": "smoke-tray" } }
+EOF
+smoke::launch_waybar "$cfg" "$DIR/style.css" 4
+"$item" 1 &
+ITEM_PID=$!
+for _ in $(seq 1 20); do
+    grep -q "Tray::onAdd" "$SMOKE_LOG" && break
+    sleep 0.5
+done
+sleep 1
+shot="$(mktemp --suffix=.png)"
+smoke::screenshot "$shot"
+red="$(convert "$shot" -fuzz 5% -fill black +opaque red -fill white -opaque red \
+        -format '%[fx:round(mean*w*h)]' info:)"
+if [ "$red" = 256 ]; then
+    echo "tray icon taken from icon-theme"
+else
+    echo "::error::tray icon not taken from icon-theme: $red of 256 pixels"; fail=1
+fi
+kill "$ITEM_PID" 2>/dev/null || true
 
 smoke::assert_clean_exit || fail=1
 [ "$fail" = 0 ] || { echo "::error::tray tier failed"; exit 1; }

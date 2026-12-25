@@ -32,6 +32,10 @@ Host::Host(std::size_t id, const Json::Value& config, const Bar& bar,
       on_remove_(on_remove),
       on_reorder_(on_reorder),
       on_update_(on_update) {
+  if (config["icon-theme"].isString()) {
+    icon_theme_ = Gtk::IconTheme::create();
+    icon_theme_->set_custom_theme(config["icon-theme"].asString());
+  }
   auto orders = config["orders"];
   if (orders.isObject()) {
     for (auto itr = orders.begin(); itr != orders.end(); ++itr) {
