@@ -46,7 +46,7 @@ void waybar::modules::CustomGraph::delayWorker() {
   thread_ = [this] {
     bool can_update = true;
     if (config_["exec-if"].isString()) {
-      setOutput(util::command::execNoRead(config_["exec-if"].asString()));
+      setOutput(util::command::execNoRead(config_["exec-if"].asString(), output_name_));
       if (output_.exit_code != 0) {
         can_update = false;
         dp.emit();
@@ -115,7 +115,7 @@ void waybar::modules::CustomGraph::waitingWorker() {
   thread_ = [this] {
     bool can_update = true;
     if (config_["exec-if"].isString()) {
-      setOutput(util::command::execNoRead(config_["exec-if"].asString()));
+      setOutput(util::command::execNoRead(config_["exec-if"].asString(), output_name_));
       if (output_.exit_code != 0) {
         can_update = false;
         dp.emit();

@@ -297,8 +297,8 @@ call *$stdout.flush* after each print).
 
 # OUTPUT NAME
 
-The *exec* script is run with the *WAYBAR_OUTPUT_NAME* environment variable set to
-the name of the output (monitor) the bar is displayed on.
+The *exec* and *exec-if* scripts are run with the *WAYBAR_OUTPUT_NAME* environment
+variable set to the name of the output (monitor) the bar is displayed on.
 
 # TROUBLESHOOTING
 
