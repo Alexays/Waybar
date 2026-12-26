@@ -219,9 +219,9 @@ inline struct res exec(const std::string& cmd, const std::string& output_name) {
   return {WEXITSTATUS(stat), output};
 }
 
-inline struct res execNoRead(const std::string& cmd) {
+inline struct res execNoRead(const std::string& cmd, const std::string& output_name = "") {
   int pid;
-  auto fp = command::open(cmd, pid, "");
+  auto fp = command::open(cmd, pid, output_name);
   if (!fp) return {-1, ""};
   pid_t pending_pid = pid;
   ScopeGuard on_early_exit([&pending_pid]() { abandon(nullptr, pending_pid); });

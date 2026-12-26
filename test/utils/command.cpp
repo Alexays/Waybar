@@ -10,6 +10,7 @@
 
 #include <cerrno>
 #include <csignal>
+#include <cstdlib>
 #include <list>
 #include <mutex>
 #include <string>
@@ -28,6 +29,7 @@ extern "C" int waybar_test_execlp(const char* file, const char* arg, ...);
 #undef execlp
 
 constexpr int kInheritedFdExitCode = 42;
+constexpr int kOutputNameExitCode = 43;
 static int watched_fd = -1;
 
 // Exits instead of failing the exec if `watched_fd` would have survived it.
@@ -49,6 +51,10 @@ extern "C" int waybar_test_execlp(const char* file, const char* arg, ...) {
   (void)file;
   (void)arg;
   checkWatchedFd();
+  const char* output_name = getenv("WAYBAR_OUTPUT_NAME");
+  if (output_name != nullptr && std::string(output_name) == "test-output") {
+    _exit(kOutputNameExitCode);
+  }
   errno = ENOENT;
   return -1;
 }
@@ -57,6 +63,11 @@ TEST_CASE("command::execNoRead returns 127 when shell exec fails", "[util][comma
   const auto result = waybar::util::command::execNoRead("echo should-not-run");
   REQUIRE(result.exit_code == waybar::util::command::kExecFailureExitCode);
   REQUIRE(result.out.empty());
+}
+
+TEST_CASE("command::execNoRead passes the output name to the command", "[util][command]") {
+  const auto result = waybar::util::command::execNoRead("echo should-not-run", "test-output");
+  REQUIRE(result.exit_code == kOutputNameExitCode);
 }
 
 TEST_CASE("command::forkExec child exits 127 when shell exec fails", "[util][command]") {
