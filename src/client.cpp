@@ -328,11 +328,13 @@ void waybar::Client::bindInterfaces() {
 int waybar::Client::main(int argc, char* argv[]) {
   bool show_help = false;
   bool show_version = false;
+  bool show_build_info = false;
   std::string config_opt;
   std::string style_opt;
   std::string log_level;
   auto cli = clara::detail::Help(show_help) |
              clara::detail::Opt(show_version)["-v"]["--version"]("Show version") |
+             clara::detail::Opt(show_build_info)["--build-info"]("Show version and build details") |
              clara::detail::Opt(config_opt, "config")["-c"]["--config"]("Config path") |
              clara::detail::Opt(style_opt, "style")["-s"]["--style"]("Style path") |
              clara::detail::Opt(
@@ -348,8 +350,11 @@ int waybar::Client::main(int argc, char* argv[]) {
     std::cout << cli << '\n';
     return 0;
   }
-  if (show_version) {
+  if (show_version || show_build_info) {
     std::cout << "Waybar v" << VERSION << '\n';
+    if (show_build_info) {
+      std::cout << "Build: " << WAYBAR_BUILD_INFO << '\n';
+    }
     return 0;
   }
   if (!log_level.empty()) {

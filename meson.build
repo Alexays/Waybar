@@ -36,6 +36,11 @@ elif compiler.has_link_argument('-lstdc++fs')
     cpp_link_args += ['-lstdc++fs']
 endif
 
+build_info = '@0@ (@1@/@2@), @3@ @4@'.format(
+    get_option('buildtype'), host_machine.system(), host_machine.cpu_family(),
+    compiler.get_id(), compiler.version())
+add_project_arguments('-DWAYBAR_BUILD_INFO="@0@"'.format(build_info), language: 'cpp')
+
 git = find_program('git', native: true, required: false)
 
 if not git.found()
