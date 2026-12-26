@@ -21,6 +21,9 @@ Also, a minimal example configuration can be found at the bottom of this man pag
 
 The visual display elements for waybar use a CSS stylesheet. Waybar supports *style.css* and the appearance-specific *style-light.css* and *style-dark.css* files; see *waybar-styles(5)* for details.
 
+Run *waybar --build-info* to report the version, build type, target system and architecture,
+and C++ compiler. Like *waybar --version*, this works without a running compositor.
+
 # BAR CONFIGURATION
 
 *expand-center* ++

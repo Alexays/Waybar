@@ -10,6 +10,10 @@ source "$DIR/lib.sh"
 
 CONFIG="$1"; STYLE="${2:-}"; SHOT="${3:-}"
 
+version="$("$WAYBAR_BIN" --version)"
+details="$("$WAYBAR_BIN" --build-info)"
+[[ "$version" != *$'\n'* && "$details" == "$version"$'\nBuild: '?* ]]
+
 smoke::setup
 smoke::start_compositor
 trap smoke::stop EXIT
