@@ -492,7 +492,7 @@ void Workspace::update(const std::string& workspace_icon, const std::string& wor
       for (auto it = m_windowMap.begin(); it != end_it; ++it) {
         if (isNotFirst) windows.append(windowSeparator);
         isNotFirst = true;
-        windows.append(it->repr_rewrite);
+        windows.append(m_workspaceManager.formatWindow(*it));
       }
     }
   }

@@ -54,6 +54,15 @@ This setting is ignored if *workspace-taskbar.enable* is set to true.
 	The format used to represent a group of collapsed windows. Available placeholders are {icon} (the icon being grouped) and {count} (how many windows share it). ++
 	This setting is ignored if *workspace-taskbar.enable* is set to true.
 
+*window-rewrite-active-format*: ++
+	typeof: string ++
+	The format used to represent the focused window in {windows}, for example "{icon} {title}". Available placeholders are {icon} (the window's rewrite result), {title} and {class}. When unset, the focused window is represented like any other. ++
+	This setting is ignored if *workspace-taskbar.enable* is set to true or *window-rewrite-group-threshold* is set.
+
+*window-rewrite-active-title-len*: ++
+	typeof: int ++
+	The maximum length in characters of {title} in *window-rewrite-active-format*. A longer title is cut off with an ellipsis.
+
 *workspace-taskbar*: ++
 	typeof: object ++
 	Contains settings for the workspace taskbar, an alternative mode for the workspaces module which displays the window icons as images instead of text.

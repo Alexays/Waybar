@@ -69,6 +69,7 @@ class Workspaces : public AModule, public EventHandler {
   std::string& getWindowSeparator() { return m_formatWindowSeparator; }
   auto windowRewriteGroupThreshold() const -> int { return m_windowRewriteGroupThreshold; }
   auto const& getWindowRewriteGroupFormat() const { return m_windowRewriteGroupFormat; }
+  std::string formatWindow(const WindowRepr& window) const;
   bool isWorkspaceIgnored(std::string const& workspace_name);
 
   bool windowRewriteConfigUsesTitle() const { return m_anyWindowRewriteRuleUsesTitle; }
@@ -192,6 +193,9 @@ class Workspaces : public AModule, public EventHandler {
   std::string m_formatWindowSeparator;
   int m_windowRewriteGroupThreshold = 0;
   std::string m_windowRewriteGroupFormat = "{icon}×{count}";
+  // Empty: the focused window is shown like any other
+  std::string m_windowRewriteActiveFormat;
+  int m_windowRewriteActiveTitleLen = -1;
 
   bool m_withIcon;
   uint64_t m_monitorId;
