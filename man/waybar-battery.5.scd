@@ -32,6 +32,11 @@ The *battery* module displays the current capacity and state (eg. charging) of y
 	default: false ++
 	When enabled, a battery that is *Full* while the adapter is online is reported with the *Plugged* status instead of *Full* (so you can style/format it separately). Disabled by default to preserve the existing *Full* behaviour.
 
+*prefer-discharging*: ++
+	typeof: bool ++
+	default: false ++
+	Keep the *Discharging* status when the battery is draining even though the adapter is online. This lets *format-discharging* and discharge events work with an underpowered charger. A battery reporting *Not charging* at a charge limit still uses *Plugged* when the adapter is online. Linux only.
+
 *interval*: ++
 	typeof: integer ++
 	default: 60 ++
