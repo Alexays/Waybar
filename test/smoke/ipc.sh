@@ -121,7 +121,24 @@ launch hyprland "$hypr_config"
 "${A11Y[@]}" "mode resize"
 step 'submap'
 "${A11Y[@]}" --absent "mode resize"
-compositor_gone "ws 1*"
+# The focused window has its own format in {windows}, from startup on
+smoke::assert_clean_exit
+launch hyprland '{
+  "layer": "top", "position": "top", "height": 30,
+  "modules-left": ["hyprland/workspaces"],
+  "hyprland/workspaces": {"format": "ws {name}: {windows}",
+    "window-rewrite": {"class<foot>": "[foot]"}, "window-rewrite-default": "[?]",
+    "window-rewrite-active-format": "{icon} {title}", "window-rewrite-active-title-len": 12}
+}'
+"${A11Y[@]}" "ws 1: [foot] foot ~" "ws 2: [?]"
+step 'open kitty "build log"'
+"${A11Y[@]}" "ws 1: [foot] [?] build log"
+"${A11Y[@]}" --absent "foot ~"
+step 'title "a much longer title"'
+"${A11Y[@]}" "ws 1: [foot] [?] a much long…"
+step 'close'
+"${A11Y[@]}" "ws 1: [foot] foot ~"
+compositor_gone "ws 1: [foot] foot ~"
 unset HYPRLAND_INSTANCE_SIGNATURE
 
 # --- niri: one socket, "EventStream" ----------------------------------------

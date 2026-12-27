@@ -13,6 +13,7 @@
 
 #include "util/regex_collection.hpp"
 #include "util/string.hpp"
+#include "util/utf8_string.hpp"
 
 namespace waybar::modules::hyprland {
 
@@ -215,6 +216,25 @@ std::string Workspaces::getRewrite(const std::string& window_class,
   } catch (const fmt::format_error& e) {
     spdlog::warn("Formatting window-rewrite error: {}", e.what());
     return rewriteRule;
+  }
+}
+
+std::string Workspaces::formatWindow(const WindowRepr& window) const {
+  if (!window.isActive || m_windowRewriteActiveFormat.empty()) {
+    return window.repr_rewrite;
+  }
+  std::string title = toSingleLine(window.window_title);
+  if (m_windowRewriteActiveTitleLen >= 0) {
+    util::utf8_truncate(title, "…", m_windowRewriteActiveTitleLen);
+  }
+  try {
+    return fmt::format(
+        fmt::runtime(m_windowRewriteActiveFormat), fmt::arg("icon", window.repr_rewrite),
+        fmt::arg("title", Glib::Markup::escape_text(title).raw()),
+        fmt::arg("class", Glib::Markup::escape_text(toSingleLine(window.window_class)).raw()));
+  } catch (const fmt::format_error& e) {
+    spdlog::warn("Formatting window-rewrite-active-format error: {}", e.what());
+    return window.repr_rewrite;
   }
 }
 
@@ -727,6 +747,14 @@ auto Workspaces::parseConfig(const Json::Value& config) -> void {
   if (groupFormat.isString()) {
     m_windowRewriteGroupFormat = groupFormat.asString();
   }
+  const auto& activeFormat = config["window-rewrite-active-format"];
+  if (activeFormat.isString()) {
+    m_windowRewriteActiveFormat = activeFormat.asString();
+  }
+  const auto& activeTitleLen = config["window-rewrite-active-title-len"];
+  if (activeTitleLen.isUInt()) {
+    m_windowRewriteActiveTitleLen = activeTitleLen.asInt();
+  }
 
   populateWindowRewriteConfig(config);
   populateMaxWindowsConfig(config);
@@ -921,11 +949,21 @@ auto Workspaces::registerIpc() -> void {
         "Registering for Hyprland's 'windowtitlev2' events because a user-defined window "
         "rewrite rule uses the 'title' field.");
     m_ipc.registerForIPC("windowtitlev2", this);
+  } else if (m_windowRewriteActiveFormat.find("{title") != std::string::npos) {
+    spdlog::info(
+        "Registering for Hyprland's 'windowtitlev2' events because 'window-rewrite-active-format' "
+        "uses {title}.");
+    m_ipc.registerForIPC("windowtitlev2", this);
   }
   if (m_updateActiveWindow) {
     spdlog::info(
         "Registering for Hyprland's 'activewindowv2' events because 'update-active-window' is set "
         "to true.");
+    m_ipc.registerForIPC("activewindowv2", this);
+  } else if (!m_windowRewriteActiveFormat.empty()) {
+    spdlog::info(
+        "Registering for Hyprland's 'activewindowv2' events because "
+        "'window-rewrite-active-format' is set.");
     m_ipc.registerForIPC("activewindowv2", this);
   }
 }

@@ -148,6 +148,12 @@ class Hyprland(Fake):
                     "scale": 1.0, "transform": 0, "focused": True, "dpmsStatus": True,
                     "vrr": False, "disabled": False}])
             elif request == "j/clients":
+                # The focused window is 0 in the focus history, the others count up from it
+                focused = self.focused()
+                windows = [(ws, w) for ws, ws_windows in self.workspaces.items()
+                           for w in ws_windows]
+                history = {w["address"]: i for i, (_, w) in enumerate(
+                    sorted(windows, key=lambda item: item[1] is not focused))}
                 body = json.dumps([{
                     "address": w["address"], "mapped": True, "hidden": False, "at": [0, 30],
                     "size": [WIDTH, HEIGHT - 30], "workspace": {"id": ws, "name": str(ws)},
@@ -157,8 +163,8 @@ class Hyprland(Fake):
                     "pid": 1000, "xwayland": False, "pinned": w.get("pinned", False),
                     "fullscreen": 0,
                     "fullscreenClient": 0, "grouped": [], "tags": [], "swallowing": "0x0",
-                    "focusHistoryID": 0}
-                    for ws, windows in self.workspaces.items() for w in windows])
+                    "focusHistoryID": history[w["address"]]}
+                    for ws, w in windows])
             elif request == "j/workspacerules":
                 body = "[]"
             elif request == "submap":
