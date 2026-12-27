@@ -630,7 +630,7 @@ waybar::modules::Battery::getInfos() {
     } else if (status == "Charging" && total_energy_exists && total_energy_full_exists &&
                total_power_exists) {
       if (total_power != 0)
-        time_remaining = -(float)(total_energy_full - total_energy) / total_power;
+        time_remaining = -((float)total_energy_full - (float)total_energy) / total_power;
       // If we've turned positive it means the battery is past 100% and so just report that as no
       // time remaining
       if (time_remaining > 0.0f) time_remaining = 0.0f;

@@ -56,7 +56,7 @@ cat > "$WORK/config.json" <<'EOF'
   "modules-center": ["battery", "backlight", "group/bl", "temperature"],
   "group/bl": { "modules": ["backlight/slider"] },
   "battery": { "interval": 1, "format": "BAT {capacity}% {time}",
-               "format-charging": "CHG {capacity}% {time}", "format-full": "FULL {capacity}%" },
+               "format-charging": "CHG {capacity}% {time}", "format-full": "FULL {capacity}% [{time}]" },
   "backlight": { "format": "LIGHT {percent}%" },
   "backlight/slider": { "min": 0, "max": 100, "orientation": "horizontal" },
   "temperature": { "interval": 1, "hwmon-name": "smoke_temp", "input-filename": "temp1_input",
@@ -107,6 +107,9 @@ echo "::group::battery: charging, then full"
 # 3 Wh missing at 2 W: 1 h 30 min to full.
 set_attr "$BAT" energy_now=7000000 power_now=2000000 status=Charging
 "${A11Y[@]}" "CHG 70% 1 h 30 min"
+# A calibrating battery can go past energy_full: full, no time left.
+set_attr "$BAT" energy_now=10500000
+"${A11Y[@]}" "FULL 100% []"
 set_attr "$BAT" energy_now=10000000 status=Full
 "${A11Y[@]}" "FULL 100%"
 set_attr "$BAT" energy_now=2500000 power_now=1000000 status=Discharging
