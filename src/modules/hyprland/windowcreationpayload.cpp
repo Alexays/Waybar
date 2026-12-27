@@ -25,7 +25,11 @@ WindowCreationPayload::WindowCreationPayload(Json::Value const& client_data)
     : m_window(std::make_pair(makeValidUtf8(client_data["class"].asString()),
                               makeValidUtf8(client_data["title"].asString()))),
       m_windowAddress(client_data["address"].asString()),
-      m_workspaceName(client_data["workspace"]["name"].asString()) {
+      m_workspaceName(client_data["workspace"]["name"].asString()),
+      // Hyprland only announces focus changes, so a window listed at startup has to say for
+      // itself whether it holds the focus: the focused window is first in the focus history
+      m_isActive(client_data["focusHistoryID"].isInt() &&
+                 client_data["focusHistoryID"].asInt() == 0) {
   clearAddr();
   clearWorkspaceName();
 }
