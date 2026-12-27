@@ -15,6 +15,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "util/string.hpp"
+
 namespace waybar::util {
 
 // Retrying at once turns a persistent failure (a server dropping every connection, a reply
@@ -343,6 +345,12 @@ void AudioBackend::sinkInfoCb(pa_context* /*context*/, const pa_sink_info* i, in
     backend->muted_ = i->mute != 0;
     backend->desc_ = i->description;
     backend->monitor_ = i->monitor_source_name;
+    const auto* sess_media = pa_proplist_gets(i->proplist, "sess.media");
+    const std::string sink_name = i->name != nullptr ? i->name : "";
+    const std::string monitor_name =
+        i->monitor_source_name != nullptr ? i->monitor_source_name : "";
+    backend->is_airplay_ = (sess_media != nullptr && std::string_view(sess_media) == "raop") ||
+                           containsWord(sink_name, "raop") || containsWord(monitor_name, "raop");
     backend->port_name_ = i->active_port != nullptr ? i->active_port->name : "Unknown";
     if (const auto* ff = pa_proplist_gets(i->proplist, PA_PROP_DEVICE_FORM_FACTOR)) {
       backend->form_factor_ = ff;
@@ -632,6 +640,11 @@ bool AudioBackend::isBluetooth() {
   return monitor_.find("a2dp_sink") != std::string::npos ||  // PulseAudio
          monitor_.find("a2dp-sink") != std::string::npos ||  // PipeWire
          monitor_.find("bluez") != std::string::npos;
+}
+
+bool AudioBackend::isAirplay() {  // AirPlay Audio via RAOP
+  std::lock_guard<std::mutex> lock(state_mutex_);
+  return is_airplay_;
 }
 
 void AudioBackend::setIgnoredSinks(const Json::Value& config) {

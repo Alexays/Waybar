@@ -21,9 +21,17 @@ Additionally, you can control the volume by scrolling *up* or *down* while the c
 	typeof: string ++
 	This format is used when using bluetooth speakers.
 
+*format-airplay*: ++
+	typeof: string ++
+	This format is used when using an AirPlay Audio (RAOP) sink.
+
 *format-muted*: ++
 	typeof: string ++
 	This format is used when the sound is muted.
+
+*format-airplay-muted*: ++
+	typeof: string ++
+	This format is used when using an AirPlay Audio (RAOP) sink and the sound is muted.
 
 *format-source*: ++
 	typeof: string ++

@@ -39,6 +39,21 @@ TEST_CASE("rfindOutsideParens", "[string]") {
   }
 }
 
+TEST_CASE("containsWord", "[string]") {
+  SECTION("matches words separated by punctuation or string ends") {
+    REQUIRE(containsWord("raop_sink.Chromecast.local.192.168.5.21.5000", "raop"));
+    REQUIRE(containsWord("raop-output", "raop"));
+    REQUIRE(containsWord("raop", "raop"));
+  }
+
+  SECTION("rejects partial matches") {
+    REQUIRE_FALSE(containsWord("xraop", "raop"));
+    REQUIRE_FALSE(containsWord("raop2", "raop"));
+    REQUIRE_FALSE(containsWord("", "raop"));
+    REQUIRE_FALSE(containsWord("raop", ""));
+  }
+}
+
 TEST_CASE("toSingleLine", "[string]") {
   SECTION("leaves text without line breaks alone") {
     REQUIRE(toSingleLine("") == "");
