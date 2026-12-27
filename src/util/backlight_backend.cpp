@@ -66,15 +66,20 @@ static void upsert_device(std::vector<BacklightDevice>& devices, udev_device* de
   const char* name = udev_device_get_sysname(dev);
   check_nn(name);
 
-  const char* actual_brightness_attr =
-      strncmp(name, "amdgpu_bl", 9) == 0 || strcmp(name, "apple-panel-bl") == 0
-          ? "brightness"
-          : "actual_brightness";
+  const char* subsystem = udev_device_get_subsystem(dev);
+
+  // LED-class devices (subsystem "leds") don't expose "actual_brightness";
+  // read "brightness" for them. amdgpu_bl* and apple-panel-bl also need
+  // "brightness" because their "actual_brightness" goes stale (#335, #5132).
+  const char* actual_brightness_attr = (subsystem != nullptr && strcmp(subsystem, "leds") == 0) ||
+                                               strncmp(name, "amdgpu_bl", 9) == 0 ||
+                                               strcmp(name, "apple-panel-bl") == 0
+                                           ? "brightness"
+                                           : "actual_brightness";
 
   const char* actual = udev_device_get_sysattr_value(dev, actual_brightness_attr);
   const char* max = udev_device_get_sysattr_value(dev, "max_brightness");
   const char* power = udev_device_get_sysattr_value(dev, "bl_power");
-  const char* subsystem = udev_device_get_subsystem(dev);
 
   auto found = std::find_if(devices.begin(), devices.end(), [name](const BacklightDevice& device) {
     return device.name() == name;
