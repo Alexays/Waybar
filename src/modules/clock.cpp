@@ -284,8 +284,13 @@ auto waybar::modules::Clock::update() -> void {
       }
     }
 
-    m_tooltip_->set_markup(m_tlpText_);
-    label_.trigger_tooltip_query();
+    // Any tooltip query restarts GTK's bar-wide hover delay (500ms), so querying on every tick
+    // of a 1s interval kept the calendar from appearing for up to 1.5s. Only query when the
+    // text changes, as util::set_tooltip_markup does for the other modules.
+    if (m_tooltip_->get_label() != m_tlpText_) {
+      m_tooltip_->set_markup(m_tlpText_);
+      label_.trigger_tooltip_query();
+    }
   }
 
   ALabel::update();
