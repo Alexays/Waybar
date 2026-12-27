@@ -19,6 +19,8 @@ class BacklightSlider : public ASlider {
   std::chrono::milliseconds interval_;
   std::string preferred_device_;
   util::BacklightBackend backend;
+  // True while update() moves the slider programmatically.
+  bool updating_ = false;
 };
 
 }  // namespace waybar::modules
