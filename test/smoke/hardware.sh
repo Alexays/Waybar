@@ -45,6 +45,12 @@ A: energy_now=5500000
 A: energy_full=10000000
 A: power_now=1000000
 
+P: /devices/platform/fake_adapter/power_supply/AC
+E: SUBSYSTEM=power_supply
+E: POWER_SUPPLY_NAME=AC
+A: type=Mains
+A: online=0
+
 P: /devices/virtual/hwmon/hwmon7
 E: SUBSYSTEM=hwmon
 A: name=smoke_temp
@@ -53,10 +59,14 @@ EOF
 
 cat > "$WORK/config.json" <<'EOF'
 { "layer": "top", "position": "top", "height": 30,
-  "modules-center": ["battery", "backlight", "group/bl", "temperature"],
+  "modules-center": ["battery", "battery#drain", "backlight", "group/bl", "temperature"],
   "group/bl": { "modules": ["backlight/slider"] },
-  "battery": { "interval": 1, "format": "BAT {capacity}% {time}",
+  "battery": { "interval": 1, "adapter": "AC", "format": "BAT {capacity}% {time}",
+               "format-plugged": "AC {capacity}%",
                "format-charging": "CHG {capacity}% {time}", "format-full": "FULL {capacity}%" },
+  "battery#drain": { "interval": 1, "adapter": "AC", "prefer-discharging": true,
+                     "format-plugged": "IDLE {capacity}%",
+                     "format-discharging": "DRAIN {capacity}% {time}" },
   "backlight": { "format": "LIGHT {percent}%" },
   "backlight/slider": { "min": 0, "max": 100, "orientation": "horizontal" },
   "temperature": { "interval": 1, "hwmon-name": "smoke_temp", "input-filename": "temp1_input",
@@ -92,6 +102,7 @@ set_attr() {
     done
 }
 BAT=platform/fake_battery/power_supply/BAT0
+AC=platform/fake_adapter/power_supply/AC
 BL=platform/fake_backlight/backlight/intel_backlight
 TEMP=virtual/hwmon/hwmon7
 
@@ -111,6 +122,16 @@ set_attr "$BAT" energy_now=10000000 status=Full
 "${A11Y[@]}" "FULL 100%"
 set_attr "$BAT" energy_now=2500000 power_now=1000000 status=Discharging
 "${A11Y[@]}" "BAT 25% 2 h 30 min"
+echo "::endgroup::"
+
+echo "::group::battery: discharging on a weak adapter (#4648)"
+set_attr "$AC" online=1
+set_attr "$BAT" "status=Not charging"
+"${A11Y[@]}" "AC 25%" "IDLE 25%"
+set_attr "$BAT" energy_now=2000000 status=Discharging
+"${A11Y[@]}" "AC 20%" "DRAIN 20% 2 h 0 min"
+set_attr "$AC" online=0
+"${A11Y[@]}" "BAT 20% 2 h 0 min" "DRAIN 20% 2 h 0 min"
 echo "::endgroup::"
 
 echo "::group::backlight: brightness change reaches label and slider"
