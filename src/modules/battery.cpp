@@ -586,10 +586,13 @@ waybar::modules::Battery::getInfos() {
       }
     }
 
-    // Give `Plugged` higher priority over `Not charging`.
-    // So in a setting where TLP is used, `Plugged` is shown when the threshold is reached
-    if (!adapter_.empty() && (status == "Discharging" || status == "Not charging")) {
-      bool online;
+    // A weak adapter can be online while the battery is draining. Still report
+    // Plugged when a charge threshold stops charging.
+    const bool prefer_discharging =
+        config_["prefer-discharging"].isBool() && config_["prefer-discharging"].asBool();
+    if (!adapter_.empty() &&
+        (status == "Not charging" || (status == "Discharging" && !prefer_discharging))) {
+      bool online = false;
       std::string current_status;
       std::ifstream(adapter_ / "online") >> online;
       std::getline(std::ifstream(adapter_ / "status"), current_status);
