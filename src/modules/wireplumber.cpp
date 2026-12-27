@@ -697,11 +697,18 @@ auto waybar::modules::Wireplumber::update() -> void {
   const std::string name = default_node_name_ != nullptr ? default_node_name_ : "";
 
   auto bt = name.find("bluez") != std::string::npos || name.find("a2dp-sink") != std::string::npos;
+  auto airplay = containsWord(name, "raop");  // AirPlay Audio via RAOP
   if (bt) {
     format_name += "-bluetooth";
     label_.get_style_context()->add_class("bluetooth");
+    label_.get_style_context()->remove_class("airplay");
+  } else if (airplay) {
+    format_name += "-airplay";
+    label_.get_style_context()->add_class("airplay");
+    label_.get_style_context()->remove_class("bluetooth");
   } else {
     label_.get_style_context()->remove_class("bluetooth");
+    label_.get_style_context()->remove_class("airplay");
   }
 
   // A module configured with node-type "Audio/Source" tracks a source as its primary node, so its
@@ -710,7 +717,7 @@ auto waybar::modules::Wireplumber::update() -> void {
 
   // Handle primary node mute state
   if (muted_) {
-    // Check muted bluetooth format exists, otherwise fall back to default muted format.
+    // Check muted device-specific format exists, otherwise fall back to default muted format.
     if (format_name != "format" && !config_[format_name + "-muted"].isString())
       format_name = "format";
     format_name += "-muted";

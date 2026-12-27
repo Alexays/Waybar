@@ -81,11 +81,17 @@ auto waybar::modules::Pulseaudio::update() -> void {
     if (backend->isBluetooth()) {
       format_name = format_name + "-bluetooth";
       label_.get_style_context()->add_class("bluetooth");
+      label_.get_style_context()->remove_class("airplay");
+    } else if (backend->isAirplay()) {
+      format_name = format_name + "-airplay";
+      label_.get_style_context()->add_class("airplay");
+      label_.get_style_context()->remove_class("bluetooth");
     } else {
       label_.get_style_context()->remove_class("bluetooth");
+      label_.get_style_context()->remove_class("airplay");
     }
     if (backend->getSinkMuted()) {
-      // Check muted bluetooth format exist, otherwise fallback to default muted format
+      // Check muted device-specific format exists, otherwise fallback to default muted format
       if (format_name != "format" && !config_[format_name + "-muted"].isString()) {
         format_name = "format";
       }

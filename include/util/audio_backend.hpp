@@ -57,6 +57,7 @@ class AudioBackend {
   std::string desc_;
   std::string monitor_;
   std::string current_sink_name_;
+  bool is_airplay_{false};  // AirPlay Audio (RAOP) sink
   std::string default_sink_name;
   bool default_sink_running_;
   bool current_sink_running_;
@@ -163,6 +164,7 @@ class AudioBackend {
   void unmute(PulseaudioTarget);
 
   bool isBluetooth();
+  bool isAirplay();  // true for AirPlay Audio (RAOP) sinks
 };
 
 }  // namespace waybar::util

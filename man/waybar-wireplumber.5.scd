@@ -27,6 +27,14 @@ The *wireplumber* module displays the current volume reported by WirePlumber.
 	typeof: string ++
 	This format is used when the active sink is a Bluetooth device and the sound is muted.
 
+*format-airplay*: ++
+	typeof: string ++
+	This format is used when the active sink is an AirPlay Audio (RAOP) device (its node name contains the word *raop*).
+
+*format-airplay-muted*: ++
+	typeof: string ++
+	This format is used when the active sink is an AirPlay Audio (RAOP) device and the sound is muted.
+
 *format-source*: ++
 	typeof: string ++
 	default: *{volume}%* ++

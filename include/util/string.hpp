@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cctype>
 #include <iostream>
 #include <string>
 #include <string_view>
@@ -85,4 +86,22 @@ inline std::vector<std::string> split(std::string_view s, std::string_view delim
   }
   result.push_back(std::string(s.substr(pos)));
   return result;
+}
+
+// Matches a complete word, using non-alphanumeric characters (or the string ends) as boundaries.
+inline bool containsWord(std::string_view text, std::string_view word) {
+  if (word.empty()) {
+    return false;
+  }
+  for (size_t pos = text.find(word); pos != std::string_view::npos;
+       pos = text.find(word, pos + word.size())) {
+    const bool left_ok = pos == 0 || !std::isalnum(static_cast<unsigned char>(text[pos - 1]));
+    const size_t end = pos + word.size();
+    const bool right_ok =
+        end == text.size() || !std::isalnum(static_cast<unsigned char>(text[end]));
+    if (left_ok && right_ok) {
+      return true;
+    }
+  }
+  return false;
 }
