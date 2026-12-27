@@ -27,7 +27,7 @@ Some additional configuration may be required depending on the cffi dynamic libr
 
 ## C example:
 
-An example module written in C can be found at https://github.com/Alexays/Waybar/resources/custom_modules/cffi_example/
+An example module written in C can be found at https://github.com/Alexays/Waybar/tree/master/resources/custom_modules/cffi_example
 
 Waybar config to enable the module:
 ```
