@@ -32,6 +32,9 @@ class AModule : public IModule {
 
   bool expandEnabled() const;
 
+  /// Exported as WAYBAR_OUTPUT_NAME to the commands the module runs for user events and on-update
+  void setOutputName(const std::string& name) { bar_output_name_ = name; }
+
   virtual void suspend() {};
   virtual void resume() {};
   bool shouldSuspend() const { return disable_on_sleep_; }
@@ -91,6 +94,8 @@ class AModule : public IModule {
   const std::string name_;
   const Json::Value& config_;
   Gtk::EventBox event_box_;
+  // Custom already has an output_name_
+  std::string bar_output_name_;
 
   virtual void setCursor(std::string const& c);
   // Backward-compat overload for legacy numeric Gdk::CursorType configs (pre-0.16)
