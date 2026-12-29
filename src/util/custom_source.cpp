@@ -151,6 +151,14 @@ void CustomSource::refresh(int sig) {
 #endif
 }
 
+bool CustomSource::reread() {
+  if (continuous_stream_) {
+    return false;
+  }
+  thread_.wake_up();
+  return true;
+}
+
 void CustomSource::setOutput(command::res output) {
   std::lock_guard<std::mutex> lock(output_mutex_);
   output_ = std::move(output);

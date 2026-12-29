@@ -33,7 +33,9 @@ Addressed by *custom-slider/<name>*
 	typeof: string ++
 	The write command, run when the value is committed. *{}* is replaced with the
 	integer value, e.g. `hyprctl hyprsunset gamma {}`. It is the only interpolation;
-	the command itself is user-supplied (same trust model as *custom*).
+	the command itself is user-supplied (same trust model as *custom*). ++
+	Commands run one at a time in the background. While one runs, only the newest
+	value waits. Afterwards *exec* is read again, unless it streams values.
 
 *interval*: ++
 	typeof: integer or float ++

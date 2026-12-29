@@ -211,7 +211,8 @@ src_files = files(
     'src/util/write_coalescer.cpp',
     'src/util/slider_value.cpp',
     'src/util/interval.cpp',
-    'src/util/custom_source.cpp'
+    'src/util/custom_source.cpp',
+    'src/util/command_writer.cpp'
 )
 
 man_files = files(

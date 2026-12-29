@@ -116,5 +116,39 @@ smoke::assert_clean || fail=1
 kill "$WAYBAR_PID" 2>/dev/null || true
 echo "::endgroup::"
 
+# --- 4) a slow on-change must not freeze the bar --------------------------
+echo "::group::custom-slider: slow on-change"
+CLICK="$(mktemp -d)"
+wayland-scanner client-header "$DIR/wlr-virtual-pointer-unstable-v1.xml" \
+    "$CLICK/wlr-virtual-pointer-unstable-v1-client-protocol.h"
+wayland-scanner private-code "$DIR/wlr-virtual-pointer-unstable-v1.xml" "$CLICK/protocol.c"
+# shellcheck disable=SC2046
+gcc -I"$CLICK" "$DIR/pointer_click.c" "$CLICK/protocol.c" -o "$CLICK/pointer_click" \
+    $(pkg-config --cflags --libs wayland-client)
+cfg4="$(mktemp --suffix=.json)"
+cat > "$cfg4" <<EOF
+{
+  "layer": "top", "position": "top", "height": 30,
+  "modules-left": ["custom-slider/vol", "custom/button"],
+  "custom/button": { "format": "BUTTON BUTTON BUTTON", "on-click": "touch $CLICK/button" },
+  "custom-slider/vol": {
+    "exec": "cat $CLICK/value 2>/dev/null || echo 50", "interval": "once",
+    "on-change": "touch $CLICK/started; sleep 4; echo {} > $CLICK/value"
+  }
+}
+EOF
+smoke::launch_waybar "$cfg4" "$STYLE" 4
+"$CLICK/pointer_click" 100 15 "$WIDTH" "$HEIGHT" 0x110 100
+"$CLICK/pointer_click" 470 15 "$WIDTH" "$HEIGHT" 0x110 1500
+if [ ! -e "$CLICK/started" ]; then
+    echo "::error::the click did not reach the slider"; fail=1
+elif [ -e "$CLICK/button" ]; then
+    echo "✓ another module reacts while on-change runs"
+else
+    echo "::error::the bar is frozen while on-change runs"; fail=1
+fi
+smoke::assert_clean_exit || fail=1
+echo "::endgroup::"
+
 [ "$fail" = 0 ] || exit 1
 echo "✓ custom-slider smoke tests passed"

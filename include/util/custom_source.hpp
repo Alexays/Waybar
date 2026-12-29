@@ -40,6 +40,8 @@ class CustomSource {
   ~CustomSource();
 
   void refresh(int signal);
+  // Run exec again now. Returns false for a streaming exec, which reports by itself.
+  bool reread();
   // Parse the most recent read output. Safe while the worker runs.
   Output parse() const;
   // Parse an explicit result; parse() applies this to the last read. Exposed so

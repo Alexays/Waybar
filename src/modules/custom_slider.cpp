@@ -7,8 +7,6 @@
 #include <cmath>
 #include <optional>
 
-#include "util/command.hpp"
-
 namespace waybar::modules {
 
 CustomSlider::CustomSlider(const std::string& name, const std::string& id,
@@ -16,9 +14,22 @@ CustomSlider::CustomSlider(const std::string& name, const std::string& id,
     : ASlider(config, "custom-slider-" + name, id),
       name_(name),
       on_change_(config["on-change"].isString() ? config["on-change"].asString() : ""),
-      source_(config, output_name, [this] { this->dp.emit(); }) {}
+      source_(config, output_name, [this] { this->dp.emit(); }),
+      writer_([this] {
+        // Show the value the command settled on, which may not be the one asked for.
+        if (!source_.reread() && skipped_.exchange(false)) {
+          this->dp.emit();
+        }
+      }) {}
 
 auto CustomSlider::update() -> void {
+  // Neither an active drag nor a value still being written may be snapped back.
+  // Set before asking, so that the writer cannot become idle without seeing it.
+  skipped_ = true;
+  if (commitPending() || writer_.busy()) {
+    return;
+  }
+  skipped_ = false;
   auto out = source_.parse();
   if (!out.ok) {
     setStale(true);  // failed or empty read: keep the last value, never 0
@@ -45,10 +56,6 @@ auto CustomSlider::update() -> void {
   }
   prev_classes_ = out.classes;
 
-  // A poll must not snap the handle out from under an active drag.
-  if (commitPending()) {
-    return;
-  }
   setValueSilently(std::clamp(static_cast<int>(std::lround(*value)), min_, max_));
 }
 
@@ -58,7 +65,7 @@ void CustomSlider::onCommit(int value) {
   }
   // {} is the only interpolation; the command itself is user-supplied (custom/ trust model).
   try {
-    util::command::execNoRead(fmt::format(fmt::runtime(on_change_), value));
+    writer_.submit(fmt::format(fmt::runtime(on_change_), value));
   } catch (const fmt::format_error& e) {
     spdlog::error("custom-slider {}: on-change format error: {}", name_, e.what());
   }
