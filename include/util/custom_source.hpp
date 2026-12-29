@@ -5,6 +5,7 @@
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
@@ -39,7 +40,7 @@ class CustomSource {
   ~CustomSource();
 
   void refresh(int signal);
-  // Parse the most recent read output.
+  // Parse the most recent read output. Safe while the worker runs.
   Output parse() const;
   // Parse an explicit result; parse() applies this to the last read. Exposed so
   // unit tests can drive the parsers without spawning a worker.
@@ -52,6 +53,7 @@ class CustomSource {
   void handleContinuousProcessExit(int exit_code);
   void scheduleContinuousRestart();
   void waitingWorker();
+  void setOutput(command::res output);
   Output parseRaw(const command::res& output) const;
   Output parseJson(const command::res& output) const;
 
@@ -59,6 +61,8 @@ class CustomSource {
   std::string output_name_;
   std::function<void()> on_update_;
   std::chrono::milliseconds interval_;
+  // Written by the worker thread, read by parse() on the GTK thread
+  mutable std::mutex output_mutex_;
   command::res output_{.exit_code = 0, .out = ""};
   std::unique_ptr<command::LineStream> continuous_stream_;
   sigc::connection restart_connection_;

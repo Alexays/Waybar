@@ -48,15 +48,16 @@ void CustomSource::delayWorker() {
   thread_ = [this] {
     bool can_update = true;
     if (config_["exec-if"].isString()) {
-      output_ = command::execNoRead(config_["exec-if"].asString());
-      if (output_.exit_code != 0) {
+      auto gate = command::execNoRead(config_["exec-if"].asString());
+      if (gate.exit_code != 0) {
         can_update = false;
+        setOutput(std::move(gate));
         on_update_();
       }
     }
     if (can_update) {
       if (config_["exec"].isString()) {
-        output_ = command::exec(config_["exec"].asString(), output_name_);
+        setOutput(command::exec(config_["exec"].asString(), output_name_));
       }
       on_update_();
     }
@@ -68,7 +69,7 @@ void CustomSource::continuousWorker() {
   continuous_stream_ = std::make_unique<command::LineStream>(
       output_name_,
       [this](const std::string& output) {
-        output_ = {.exit_code = 0, .out = output};
+        setOutput({.exit_code = 0, .out = output});
         on_update_();
       },
       [this](int exit_code) { handleContinuousProcessExit(exit_code); });
@@ -83,7 +84,7 @@ void CustomSource::startContinuousProcess(bool throw_on_failure) {
     if (throw_on_failure) {
       throw std::runtime_error("Unable to open " + cmd + ": " + e.what().raw());
     }
-    output_ = {.exit_code = 1, .out = ""};
+    setOutput({.exit_code = 1, .out = ""});
     on_update_();
     spdlog::error("Unable to restart custom source: {}", e.what().raw());
     scheduleContinuousRestart();
@@ -91,7 +92,7 @@ void CustomSource::startContinuousProcess(bool throw_on_failure) {
     if (throw_on_failure) {
       throw;
     }
-    output_ = {.exit_code = 1, .out = ""};
+    setOutput({.exit_code = 1, .out = ""});
     on_update_();
     spdlog::error("Unable to restart custom source: {}", e.what());
     scheduleContinuousRestart();
@@ -100,7 +101,7 @@ void CustomSource::startContinuousProcess(bool throw_on_failure) {
 
 void CustomSource::handleContinuousProcessExit(int exit_code) {
   if (exit_code != 0) {
-    output_ = {.exit_code = exit_code, .out = ""};
+    setOutput({.exit_code = exit_code, .out = ""});
     on_update_();
     spdlog::error("Custom source stopped unexpectedly, is it endless?");
   }
@@ -125,15 +126,16 @@ void CustomSource::waitingWorker() {
   thread_ = [this] {
     bool can_update = true;
     if (config_["exec-if"].isString()) {
-      output_ = command::execNoRead(config_["exec-if"].asString());
-      if (output_.exit_code != 0) {
+      auto gate = command::execNoRead(config_["exec-if"].asString());
+      if (gate.exit_code != 0) {
         can_update = false;
+        setOutput(std::move(gate));
         on_update_();
       }
     }
     if (can_update) {
       if (config_["exec"].isString()) {
-        output_ = command::exec(config_["exec"].asString(), output_name_);
+        setOutput(command::exec(config_["exec"].asString(), output_name_));
       }
       on_update_();
     }
@@ -149,11 +151,29 @@ void CustomSource::refresh(int sig) {
 #endif
 }
 
-CustomSource::Output CustomSource::parse() const { return parse(output_); }
+void CustomSource::setOutput(command::res output) {
+  std::lock_guard<std::mutex> lock(output_mutex_);
+  output_ = std::move(output);
+}
+
+CustomSource::Output CustomSource::parse() const {
+  command::res output;
+  {
+    std::lock_guard<std::mutex> lock(output_mutex_);
+    output = output_;
+  }
+  return parse(output);
+}
 
 CustomSource::Output CustomSource::parse(const command::res& output) const {
   if (config_["return-type"].asString() == "json") {
-    return parseJson(output);
+    try {
+      return parseJson(output);
+    } catch (const std::exception& e) {
+      // Not JSON, or not an object: stale, like any other failed read.
+      spdlog::error("custom source: {}", e.what());
+      return {};
+    }
   }
   return parseRaw(output);
 }

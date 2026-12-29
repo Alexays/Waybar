@@ -6,6 +6,10 @@
 
 #include <json/json.h>
 
+#include <atomic>
+#include <chrono>
+#include <thread>
+
 #include "util/command.hpp"
 #include "util/custom_source.hpp"
 
@@ -79,4 +83,30 @@ TEST_CASE("CustomSource json parses a class array", "[custom_source]") {
   auto out = source.parse(res{.exit_code = 0, .out = R"({"class":["a","b"]})"});
   REQUIRE(out.ok);
   REQUIRE(out.classes == std::vector<std::string>{"a", "b"});
+}
+
+TEST_CASE("CustomSource is stale when the output is not a JSON object", "[custom_source]") {
+  auto source = make(jsonReturnType());
+  for (const auto* text : {"not json", "{\"percentage\":", "[1, 2]", "5", R"({"text":{}})"}) {
+    CustomSource::Output out;
+    REQUIRE_NOTHROW(out = source.parse(res{.exit_code = 0, .out = text}));
+    REQUIRE_FALSE(out.ok);
+  }
+}
+
+// Meant for ThreadSanitizer: the worker writes the output that parse() reads.
+TEST_CASE("CustomSource can be parsed while its worker reads", "[custom_source]") {
+  Json::Value config;
+  config["exec"] = "echo 50";
+  config["interval"] = 0.001;
+  std::atomic<int> reads = 0;
+  CustomSource source(config, "", [&reads] { ++reads; });
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+  while (reads < 500 && std::chrono::steady_clock::now() < deadline) {
+    auto out = source.parse();
+    REQUIRE((!out.ok || out.text == "50"));
+    // ThreadSanitizer forgets an access when many follow it at once.
+    std::this_thread::sleep_for(std::chrono::microseconds(20));
+  }
+  REQUIRE(reads >= 500);
 }
