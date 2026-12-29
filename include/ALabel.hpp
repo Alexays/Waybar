@@ -3,15 +3,18 @@
 #include <fmt/args.h>
 #include <fmt/format.h>
 #include <glibmm/markup.h>
+#include <glibmm/weakref.h>
 #include <gtkmm/label.h>
 #include <gtkmm/tooltip.h>
 #include <json/json.h>
 
+#include <concepts>
 #include <optional>
 #include <string>
 #include <utility>
 
 #include "AModule.hpp"
+#include "util/fit_label.hpp"
 
 namespace waybar {
 
@@ -20,13 +23,13 @@ class ALabel : public AModule {
   ALabel(const Json::Value&, const std::string&, const std::string&, const std::string& format,
          uint16_t interval = 0, bool ellipsize = false, bool enable_click = false,
          bool enable_scroll = false);
-  virtual ~ALabel() = default;
+  ~ALabel() override { tooltip_requery_.disconnect(); }
   auto update() -> void override;
   virtual std::string getIcon(uint16_t, const std::string& alt = "", uint16_t max = 0);
   virtual std::string getIcon(uint16_t, const std::vector<std::string>& alts, uint16_t max = 0);
 
  protected:
-  Gtk::Label label_;
+  util::FitLabel label_;
   std::string format_;
   const std::chrono::milliseconds interval_;
   bool alt_ = false;
@@ -47,10 +50,7 @@ class ALabel : public AModule {
                                      const std::string& tooltipDefault, Args&&... args) {
     fmt::dynamic_format_arg_store<fmt::format_context> store;
     (store.push_back(std::forward<Args>(args)), ...);
-    setLabelMarkup(fmt::vformat(labelFormat, store));
-    if (tooltipEnabled()) {
-      setTooltipMarkup(fmt::vformat(resolveTooltipFormat(tooltipDefault, state), store));
-    }
+    updateLabelAndTooltipForState(state, labelFormat, tooltipDefault, store);
   }
 
   template <typename... Args>
@@ -68,15 +68,26 @@ class ALabel : public AModule {
   void updateLabelAndTooltipForState(const std::string& state, const std::string& labelFormat,
                                      const std::string& tooltipDefault,
                                      fmt::dynamic_format_arg_store<fmt::format_context>& store) {
-    setLabelMarkup(fmt::vformat(labelFormat, store));
-    if (tooltipEnabled()) {
-      setTooltipMarkup(fmt::vformat(resolveTooltipFormat(tooltipDefault, state), store));
-    }
+    updateLabelAndTooltipForState(state, labelFormat, store, [&tooltipDefault, &store] {
+      return fmt::vformat(tooltipDefault, store);
+    });
   }
 
   void updateLabelAndTooltip(const std::string& labelFormat, const std::string& tooltipDefault,
                              fmt::dynamic_format_arg_store<fmt::format_context>& store) {
     updateLabelAndTooltipForState("", labelFormat, tooltipDefault, store);
+  }
+
+  // The callback supplies rendered markup when no tooltip format is configured.
+  void updateLabelAndTooltipForState(const std::string& state, const std::string& labelFormat,
+                                     fmt::dynamic_format_arg_store<fmt::format_context>& store,
+                                     std::invocable auto defaultTooltip) {
+    setLabelMarkup(fmt::vformat(labelFormat, store));
+    if (tooltipEnabled()) {
+      const auto& format = configuredTooltipFormat(state);
+      setTooltipMarkup(format.isString() ? fmt::vformat(format.asString(), store)
+                                         : defaultTooltip());
+    }
   }
 
   bool handleToggle(GdkEventButton* const& e) override;
@@ -95,7 +106,10 @@ class ALabel : public AModule {
   // no collation weight, so two different icons compare equal.
   std::optional<std::string> last_label_markup_;
   std::optional<std::string> last_tooltip_markup_;
-  Glib::RefPtr<Gtk::Tooltip> active_tooltip_;
+  // Weak: GTK drops its tooltip once the pointer has left tooltips for a while, and keeping
+  // that one alive keeps a custom tooltip widget (the clock's calendar) inside its window.
+  Glib::WeakRef<Gtk::Tooltip> active_tooltip_;
+  sigc::connection tooltip_requery_;
 };
 
 }  // namespace waybar

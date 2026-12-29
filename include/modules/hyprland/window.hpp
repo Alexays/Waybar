@@ -20,7 +20,7 @@ class Window : public waybar::AAppIconLabel, public EventHandler {
 
  private:
   struct Workspace {
-    int id = 0;
+    std::string address;
     int windows = 0;
     std::string last_window;
     std::string last_window_title;
@@ -44,6 +44,7 @@ class Window : public waybar::AAppIconLabel, public EventHandler {
   static auto getActiveWorkspace(const std::string&) -> Workspace;
   static auto getActiveWorkspace() -> Workspace;
   void onEvent(const std::string& ev) override;
+  void onReconnect() override;
   void queryActiveWorkspace();
   void setClass(const std::string&, bool enable);
 

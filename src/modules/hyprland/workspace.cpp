@@ -12,6 +12,9 @@
 #include "modules/hyprland/workspaces.hpp"
 #include "util/command.hpp"
 #include "util/icon_loader.hpp"
+#include "util/regex_input.hpp"
+#include "util/string.hpp"
+#include "util/tooltip.hpp"
 
 namespace {
 constexpr std::string_view kCssClassPrefix = "ws-";
@@ -45,21 +48,13 @@ namespace waybar::modules::hyprland {
 Workspace::Workspace(const Json::Value& workspace_data, Workspaces& workspace_manager,
                      const Json::Value& clients_data)
     : m_workspaceManager(workspace_manager),
-      m_id(workspace_data["id"].asInt()),
-      m_name(workspace_data["name"].asString()),
+      m_identity(parseWorkspaceIdentity(workspace_data).value_or(WorkspaceIdentity{})),
       m_output(workspace_data["monitor"].asString()),  // TODO:allow using monitor desc
       m_windows(workspace_data["windows"].asInt()),
       m_isActive(true),
       m_isPersistentRule(workspace_data["persistent-rule"].asBool()),
       m_isPersistentConfig(workspace_data["persistent-config"].asBool()),
       m_ipc(IPC::inst()) {
-  if (m_name.starts_with("name:")) {
-    m_name = m_name.substr(5);
-  } else if (m_name.starts_with("special")) {
-    m_name = m_id == -99 ? m_name : m_name.substr(8);
-    m_isSpecial = true;
-  }
-
   m_button.add_events(Gdk::BUTTON_PRESS_MASK);
   m_button.add_events(Gdk::ENTER_NOTIFY_MASK | Gdk::LEAVE_NOTIFY_MASK);
 
@@ -205,11 +200,11 @@ bool Workspace::handleLeave(GdkEventCrossing* /*event*/) {
 bool Workspace::handleClicked(GdkEventButton* bt) const {
   if (bt->type == GDK_BUTTON_PRESS) {
     try {
-      if (id() > 0) {  // normal
+      if (kind() == WorkspaceKind::Numbered) {  // normal
         if (m_workspaceManager.moveToMonitor()) {
-          IPC::dispatch("focusworkspaceoncurrentmonitor", std::to_string(id()));
+          IPC::dispatch("focusworkspaceoncurrentmonitor", address());
         } else {
-          IPC::dispatch("workspace", std::to_string(id()));
+          IPC::dispatch("workspace", address());
         }
       } else if (!isSpecial()) {  // named (this includes persistent)
         if (m_workspaceManager.moveToMonitor()) {
@@ -217,10 +212,12 @@ bool Workspace::handleClicked(GdkEventButton* bt) const {
         } else {
           IPC::dispatch("workspace", "name:" + name());
         }
-      } else if (id() != -99) {  // named special
-        IPC::dispatch("togglespecialworkspace", name());
       } else {  // special
-        IPC::dispatch("togglespecialworkspace", "");
+        // `togglespecialworkspace <name>` re-adds the namespace, so the display
+        // name is the right argument for every special workspace -- the generic
+        // one included, which Hyprland calls `special:special` and displays as
+        // `special`.
+        IPC::dispatch("togglespecialworkspace", name());
       }
       return true;
     } catch (const std::exception& e) {
@@ -230,10 +227,20 @@ bool Workspace::handleClicked(GdkEventButton* bt) const {
   return false;
 }
 
+void Workspace::setAddress(std::string const& value) { m_identity.renumber(value); }
+
 void Workspace::initializeWindowMap(const Json::Value& clients_data) {
   m_windowMap.clear();
   for (const auto& client : clients_data) {
-    if (client["workspace"]["id"].asInt() == id()) {
+    const auto clientWorkspace = parseWorkspaceIdentity(client["workspace"]);
+    if (!clientWorkspace.has_value()) {
+      // Logged at debug, not warn: this loop runs once per workspace, so a
+      // malformed client would otherwise be reported once per workspace too.
+      spdlog::debug("Client {} carries no workspace identity; not assigning it to a workspace",
+                    client["address"].asString());
+      continue;
+    }
+    if (clientWorkspace->address == address()) {
       insertWindow({client});
     }
   }
@@ -376,7 +383,7 @@ std::string& Workspace::selectString(std::map<std::string, std::string>& icons_m
     return defaultIconIt->second;
   }
 
-  return m_name;
+  return m_identity.name;
 }
 
 void Workspace::update(const std::string& workspace_icon, const std::string& workspace_tooltip) {
@@ -490,14 +497,15 @@ void Workspace::update(const std::string& workspace_icon, const std::string& wor
     }
   }
 
-  if (!workspace_tooltip.empty()) {
-    m_button.set_tooltip_text(
-        fmt::format(fmt::runtime(workspace_tooltip), fmt::arg("id", id()), fmt::arg("name", name()),
-                    fmt::arg("icon", workspace_icon), fmt::arg("windows", windows)));
-  }
+  // Also when empty: an empty tooltip label shows no tooltip, which clears the previous one
+  util::set_tooltip_markup(
+      m_button, fmt::format(fmt::runtime(workspace_tooltip),
+                            fmt::arg("id", Glib::Markup::escape_text(address()).raw()),
+                            fmt::arg("name", Glib::Markup::escape_text(name()).raw()),
+                            fmt::arg("icon", workspace_icon), fmt::arg("windows", windows)));
 
   auto formatBefore = m_workspaceManager.formatBefore();
-  m_labelBefore.set_markup(fmt::format(fmt::runtime(formatBefore), fmt::arg("id", id()),
+  m_labelBefore.set_markup(fmt::format(fmt::runtime(formatBefore), fmt::arg("id", address()),
                                        fmt::arg("name", name()), fmt::arg("icon", workspace_icon),
                                        fmt::arg("windows", windows)));
   m_labelBefore.get_style_context()->add_class("workspace-label");
@@ -524,6 +532,9 @@ void Workspace::updateTaskbar(const std::string& workspace_icon) {
   for (auto child : m_content.get_children()) {
     if (child != &m_labelBefore) {
       m_content.remove(*child);
+      if (child != &m_labelAfter) {
+        delete child;
+      }
     }
   }
 
@@ -577,8 +588,11 @@ void Workspace::updateTaskbar(const std::string& workspace_icon) {
       windowSeparator->show();
     }
 
+    const std::string title = toSingleLine(window_repr->window_title);
     auto window_box = Gtk::make_managed<Gtk::Box>(Gtk::ORIENTATION_HORIZONTAL);
-    window_box->set_tooltip_markup(window_repr->window_title);
+    std::string tooltip = title;
+    util::limit_tooltip_text(tooltip);
+    window_box->set_tooltip_text(tooltip);
 
     auto button = Gtk::manage(new Gtk::Button());
     button->set_relief(Gtk::RELIEF_NONE);
@@ -593,7 +607,7 @@ void Workspace::updateTaskbar(const std::string& workspace_icon) {
     }
 
     auto text_before = fmt::format(fmt::runtime(m_workspaceManager.taskbarFormatBefore()),
-                                   fmt::arg("title", window_repr->window_title));
+                                   fmt::arg("title", title));
     if (!text_before.empty()) {
       auto window_label_before = Gtk::make_managed<Gtk::Label>(text_before);
       window_box->pack_start(*window_label_before, true, true);
@@ -608,7 +622,7 @@ void Workspace::updateTaskbar(const std::string& workspace_icon) {
     }
 
     auto text_after = fmt::format(fmt::runtime(m_workspaceManager.taskbarFormatAfter()),
-                                  fmt::arg("title", window_repr->window_title));
+                                  fmt::arg("title", title));
     if (!text_after.empty()) {
       auto window_label_after = Gtk::make_managed<Gtk::Label>(text_after);
       window_box->pack_start(*window_label_after, true, true);
@@ -622,7 +636,7 @@ void Workspace::updateTaskbar(const std::string& workspace_icon) {
   const bool has_format_after = !formatAfter.empty();
 
   if (has_format_after) {
-    m_labelAfter.set_markup(fmt::format(fmt::runtime(formatAfter), fmt::arg("id", id()),
+    m_labelAfter.set_markup(fmt::format(fmt::runtime(formatAfter), fmt::arg("id", address()),
                                         fmt::arg("name", name()),
                                         fmt::arg("icon", workspace_icon)));
     m_content.pack_end(m_labelAfter, false, false);
@@ -646,9 +660,17 @@ bool Workspace::handleClick(const GdkEventButton* event_button, WindowAddress co
 
 bool Workspace::shouldSkipWindow(const WindowRepr& window_repr) const {
   auto ignore_list = m_workspaceManager.getIgnoredWindows();
-  auto it = std::ranges::find_if(ignore_list, [&window_repr](const auto& ignoreItem) {
-    return std::regex_match(window_repr.window_class, ignoreItem) ||
-           std::regex_match(window_repr.window_title, ignoreItem);
+  auto matches = [](const std::string& text, const std::regex& rule) {
+    try {
+      util::RegexInput input{text};
+      return std::regex_match(input.begin(), input.end(), rule);
+    } catch (const std::regex_error&) {
+      return false;
+    }
+  };
+  auto it = std::ranges::find_if(ignore_list, [&window_repr, &matches](const auto& ignoreItem) {
+    return matches(window_repr.window_class, ignoreItem) ||
+           matches(window_repr.window_title, ignoreItem);
   });
   return it != ignore_list.end();
 }

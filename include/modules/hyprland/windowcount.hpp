@@ -19,7 +19,7 @@ class WindowCount : public waybar::AAppIconLabel, public EventHandler {
 
  private:
   struct Workspace {
-    int id;
+    std::string address;
     int windows;
     bool hasfullscreen;
     static auto parse(const Json::Value& value) -> Workspace;
@@ -28,6 +28,7 @@ class WindowCount : public waybar::AAppIconLabel, public EventHandler {
   auto getActiveWorkspace(const std::string&) -> Workspace;
   auto getActiveWorkspace() -> Workspace;
   void onEvent(const std::string& ev) override;
+  void onReconnect() override;
   void queryActiveWorkspace();
   void setClass(const std::string&, bool enable);
 

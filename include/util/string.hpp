@@ -1,7 +1,10 @@
 #pragma once
 
+#include <algorithm>
 #include <iostream>
 #include <string>
+#include <string_view>
+#include <vector>
 
 const std::string WHITESPACE = " \n\r\t\f\v";
 
@@ -29,6 +32,43 @@ inline std::string toLower(const std::string& str) {
   std::transform(result.begin(), result.end(), result.begin(),
                  [](unsigned char c) { return std::tolower(c); });
   return result;
+}
+
+// Replaces the line breaks Pango honours (LF, CR, U+2028, U+2029) with spaces: each one left in
+// client-chosen text makes a multi-line label, and the bar with it, one line taller.
+inline std::string toSingleLine(std::string s) {
+  size_t out = 0;
+  for (size_t i = 0; i < s.size(); ++i) {
+    char c = s[i];
+    if (c == '\n' || c == '\r') {
+      c = ' ';
+    } else if (c == '\xe2' && i + 2 < s.size() && s[i + 1] == '\x80' &&
+               (s[i + 2] == '\xa8' || s[i + 2] == '\xa9')) {
+      c = ' ';
+      i += 2;
+    }
+    s[out++] = c;
+  }
+  s.resize(out);
+  return s;
+}
+
+// Finds the last occurrence of `c` that is not nested inside parentheses,
+// scanning from the end. Unbalanced brackets are tolerated: a stray '(' never
+// pushes the depth below zero, and a stray ')' only shields what precedes it.
+// Returns std::string::npos when there is no such occurrence.
+inline size_t rfindOutsideParens(std::string_view s, char c) {
+  int depth = 0;
+  for (size_t i = s.size(); i-- > 0;) {
+    if (s[i] == ')') {
+      ++depth;
+    } else if (s[i] == '(') {
+      if (depth > 0) --depth;
+    } else if (s[i] == c && depth == 0) {
+      return i;
+    }
+  }
+  return std::string::npos;
 }
 
 inline std::vector<std::string> split(std::string_view s, std::string_view delimiter,

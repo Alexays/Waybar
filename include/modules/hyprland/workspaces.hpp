@@ -6,6 +6,7 @@
 #include <json/value.h>
 #include <sigc++/connection.h>
 
+#include <chrono>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -75,6 +76,7 @@ class Workspaces : public AModule, public EventHandler {
 
  private:
   void onEvent(const std::string& e) override;
+  void onReconnect() override;
   void updateWindowCount();
   void sortSpecialCentered();
   void sortWorkspaces();
@@ -83,6 +85,10 @@ class Workspaces : public AModule, public EventHandler {
 
   static Json::Value createMonitorWorkspaceData(std::string const& name,
                                                 std::string const& monitor);
+  // Locates a workspace by its stable address, falling back to the selector
+  // syntax for the identifiers that are not addresses.
+  std::vector<std::unique_ptr<Workspace>>::iterator findWorkspace(
+      std::string const& addressOrSelector);
   void removeWorkspace(std::string const& workspaceString);
   void setUrgentWorkspace(std::string const& windowaddress);
 
@@ -109,7 +115,6 @@ class Workspaces : public AModule, public EventHandler {
   void onWorkspaceMoved(std::string const& payload);
   void onWorkspaceRenamed(std::string const& payload);
   void onWorkspaceIdChanged(std::string const& payload);
-  static std::optional<int> parseWorkspaceId(std::string const& workspaceIdStr);
 
   // monitor events
   void onMonitorFocused(std::string const& payload);
@@ -139,11 +144,11 @@ class Workspaces : public AModule, public EventHandler {
   void doUpdate();
   void removeWorkspacesToRemove();
   void createWorkspacesToCreate();
-  static std::vector<int> getVisibleWorkspaces();
+  static std::vector<std::string> getVisibleWorkspaces();
   void updateWorkspaceStates();
   bool updateWindowsToCreate();
 
-  void extendOrphans(int workspaceId, Json::Value const& clientsJson);
+  void extendOrphans(const std::string& workspaceAddress, Json::Value const& clientsJson);
   void registerOrphanWindow(WindowCreationPayload create_window_payload);
 
   void initializeWorkspaces();
@@ -190,7 +195,7 @@ class Workspaces : public AModule, public EventHandler {
 
   bool m_withIcon;
   uint64_t m_monitorId;
-  int m_activeWorkspaceId;
+  std::string m_activeWorkspaceIdentifier;
   std::string m_activeSpecialWorkspaceName;
   std::vector<std::unique_ptr<Workspace>> m_workspaces;
   std::vector<std::pair<Json::Value, Json::Value>> m_workspacesToCreate;
@@ -230,6 +235,8 @@ class Workspaces : public AModule, public EventHandler {
   // Coalesces bursts of Hyprland events into a single UI refresh. Armed and
   // disconnected only on the GTK main thread (see Workspaces::update).
   sigc::connection m_debounceTimer;
+  // When the oldest event still waiting for m_debounceTimer arrived.
+  std::chrono::steady_clock::time_point m_debounceStart;
 };
 
 }  // namespace waybar::modules::hyprland
