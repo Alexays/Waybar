@@ -22,8 +22,18 @@ test_src = files(
     'command_line_stream.cpp',
     'css_class.cpp',
     'css_reload_helper.cpp',
+    'write_coalescer.cpp',
+    'slider_value.cpp',
+    'interval.cpp',
+    'custom_source.cpp',
+    'command_writer.cpp',
     '../../src/util/css_reload_helper.cpp',
     '../../src/util/command_line_stream.cpp',
+    '../../src/util/write_coalescer.cpp',
+    '../../src/util/slider_value.cpp',
+    '../../src/util/interval.cpp',
+    '../../src/util/custom_source.cpp',
+    '../../src/util/command_writer.cpp',
 )
 
 test_src += files('regex_collection.cpp', '../../src/util/regex_collection.cpp')
