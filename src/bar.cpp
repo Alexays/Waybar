@@ -732,6 +732,12 @@ void waybar::Bar::handleSignal(int signal) {
   }
 }
 
+void waybar::Bar::handleReapedChildren() {
+  for (auto& module : modules_all_) {
+    module->handleReapedChildren();
+  }
+}
+
 waybar::util::KillSignalAction waybar::Bar::getOnSigusr1Action() { return this->onSigusr1; }
 waybar::util::KillSignalAction waybar::Bar::getOnSigusr2Action() { return this->onSigusr2; }
 

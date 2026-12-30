@@ -23,6 +23,8 @@ class AModule : public IModule {
   sigc::signal<void, AModule*> signal_updated;
   auto update() -> void override;
   virtual auto refresh(int shouldRefresh) -> void {};
+  /// Called on the main thread after main.cpp has reaped children started by forkExec()
+  void handleReapedChildren();
   operator Gtk::Widget&() override;
   auto doAction(const std::string& name) -> void override;
 
@@ -101,6 +103,8 @@ class AModule : public IModule {
   virtual bool handleMouseLeave(GdkEventCrossing* const& ev);
   virtual bool handleScroll(GdkEventScroll*);
   virtual bool handleRelease(GdkEventButton* const& ev);
+  /// Called whenever a command run for an event (on-click, on-scroll-up, ...) has exited
+  virtual void onEventCommandExit() {};
 
   bool disable_on_sleep_{false};
   GObject* menu_ = nullptr;
@@ -114,6 +118,9 @@ class AModule : public IModule {
 
  private:
   bool handleUserEvent(GdkEventButton* const& ev);
+  void runEventCommand(const std::string& cmd);
+  // The commands in pid_children_ that were run for an event, i.e. not on-update
+  std::vector<int> pid_events_;
   const bool isTooltip;
   const bool isExpand;
   bool hasUserEvents_;

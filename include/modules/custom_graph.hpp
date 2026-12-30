@@ -29,6 +29,10 @@ class CustomGraph : public AGraph {
   void parseOutputRaw();
   void parseOutputJson();
   void handleEvent();
+  void onEventCommandExit() override {
+    // A continuous script is not re-executed; waking its worker would cut restart-interval short
+    if (!continuous_) handleEvent();
+  }
   void setOutput(util::command::res output);
   bool handleScroll(GdkEventScroll* e) override;
   bool handleToggle(GdkEventButton* const& e) override;
@@ -42,6 +46,7 @@ class CustomGraph : public AGraph {
   const bool tooltip_format_enabled_;
   std::vector<std::string> class_;
   int percentage_;
+  bool continuous_{false};
   FILE* fp_;
   int pid_;
   // Written by the worker thread, read by update() on the main thread

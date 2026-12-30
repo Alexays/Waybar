@@ -63,6 +63,7 @@ void waybar::modules::CustomGraph::delayWorker() {
 }
 
 void waybar::modules::CustomGraph::continuousWorker() {
+  continuous_ = true;
   auto cmd = config_["exec"].asString();
   pid_ = -1;
   fp_ = util::command::open(cmd, pid_, output_name_);

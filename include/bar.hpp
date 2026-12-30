@@ -94,6 +94,7 @@ class Bar : public sigc::trackable {
   void show();
   void hide();
   void handleSignal(int);
+  void handleReapedChildren();
   util::KillSignalAction getOnSigusr1Action();
   util::KillSignalAction getOnSigusr2Action();
 

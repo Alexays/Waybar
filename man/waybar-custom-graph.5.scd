@@ -24,7 +24,7 @@ Addressed by *custom-graph/<name>*
 *exec-on-event*: ++
 	typeof: bool ++
 	default: true ++
-	If an event command is set (e.g. *on-click* or *on-scroll-up*) then re-execute the script after executing the event command.
+	If an event command is set (e.g. *on-click* or *on-scroll-up*) then re-execute the script when the event happens, and again when the event command has finished.
 
 *return-type*: ++
 	typeof: string ++
