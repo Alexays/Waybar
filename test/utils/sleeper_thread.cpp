@@ -78,6 +78,22 @@ int run_explicit_join_regression() {
   return exited.load() ? 0 : 1;
 }
 
+int run_stop_during_endless_sleep() {
+  std::promise<void> entered;
+  waybar::util::SleeperThread thread;
+  thread = [&] {
+    entered.set_value();
+    thread.sleep_for(std::chrono::system_clock::duration::max());
+  };
+  entered.get_future().wait();
+  // Let the worker reach the wait. On musl it used to spin there without releasing the mutex, so
+  // stop() never returned.
+  std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  thread.stop();
+  thread.join();
+  return 0;
+}
+
 int run_control_flag_stress() {
   for (int i = 0; i < 200; ++i) {
     waybar::util::SleeperThread thread;
@@ -163,6 +179,11 @@ TEST_CASE("SleeperThread reassignment does not terminate process", "[util][sleep
 TEST_CASE("SleeperThread can be joined before its owner releases resources",
           "[util][sleeper_thread]") {
   REQUIRE(run_in_subprocess(run_explicit_join_regression) == 0);
+}
+
+TEST_CASE("SleeperThread can be stopped while sleeping without a deadline",
+          "[util][sleeper_thread]") {
+  REQUIRE(run_in_subprocess(run_stop_during_endless_sleep) == 0);
 }
 
 TEST_CASE("SleeperThread control flags are stable under concurrent wake and stop",
