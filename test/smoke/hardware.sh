@@ -49,11 +49,16 @@ P: /devices/virtual/hwmon/hwmon7
 E: SUBSYSTEM=hwmon
 A: name=smoke_temp
 A: temp1_input=42000
+
+P: /devices/virtual/hwmon/hwmon8
+E: SUBSYSTEM=hwmon
+A: name=smoke_fan
+A: fan1_input=2600
 EOF
 
 cat > "$WORK/config.json" <<'EOF'
 { "layer": "top", "position": "top", "height": 30,
-  "modules-center": ["battery", "backlight", "group/bl", "temperature"],
+  "modules-center": ["battery", "backlight", "group/bl", "temperature", "temperature#fan"],
   "group/bl": { "modules": ["backlight/slider"] },
   "battery": { "interval": 1, "format": "BAT {capacity}% {time}",
                "format-charging": "CHG {capacity}% {time}", "format-full": "FULL {capacity}%" },
@@ -61,7 +66,10 @@ cat > "$WORK/config.json" <<'EOF'
   "backlight/slider": { "min": 0, "max": 100, "orientation": "horizontal" },
   "temperature": { "interval": 1, "hwmon-name": "smoke_temp", "input-filename": "temp1_input",
                    "critical-threshold": 80, "format": "TEMP {temperatureC}C",
-                   "format-critical": "HOT {temperatureC}C" } }
+                   "format-critical": "HOT {temperatureC}C" },
+  "temperature#fan": { "interval": 1, "hwmon-name": "smoke_temp", "input-filename": "temp1_input",
+                       "fan-hwmon-name": "smoke_fan", "fan-input-filename": "fan1_input",
+                       "format": "FAN {rpm}" } }
 EOF
 
 # umockdev-run builds its testbed in $TMPDIR/umockdev.XXXXXX. umockdev before
@@ -94,13 +102,14 @@ set_attr() {
 BAT=platform/fake_battery/power_supply/BAT0
 BL=platform/fake_backlight/backlight/intel_backlight
 TEMP=virtual/hwmon/hwmon7
+FAN=virtual/hwmon/hwmon8
 
 # A failed assertion ends the tier (set -e); the EXIT trap tears down.
 A11Y=(python3 "$DIR/a11y.py" --timeout 8)
 
 echo "::group::initial values"
 # 5.5 Wh left at 1 W: 5 h 30 min to empty.
-"${A11Y[@]}" "BAT 55% 5 h 30 min" "LIGHT 50%" "value=50" "TEMP 42C"
+"${A11Y[@]}" "BAT 55% 5 h 30 min" "LIGHT 50%" "value=50" "TEMP 42C" "FAN 2600"
 echo "::endgroup::"
 
 echo "::group::battery: charging, then full"
@@ -124,6 +133,16 @@ set_attr "$TEMP" temp1_input=85500
 "${A11Y[@]}" "HOT 86C"
 set_attr "$TEMP" temp1_input=79400
 "${A11Y[@]}" "TEMP 79C"
+echo "::endgroup::"
+
+echo "::group::temperature: fan speed"
+set_attr "$FAN" fan1_input=0
+"${A11Y[@]}" "FAN 0"
+# An unreadable fan must not take the temperature down with it.
+set_attr "$FAN" fan1_input=
+"${A11Y[@]}" "FAN N/A" "TEMP 79C"
+set_attr "$FAN" fan1_input=3100
+"${A11Y[@]}" "FAN 3100"
 echo "::endgroup::"
 
 # bwrap does not forward signals: interrupt waybar itself, then let
