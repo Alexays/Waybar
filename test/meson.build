@@ -11,6 +11,8 @@ test_dep = [
 test_src = files(
     'main.cpp',
     'config.cpp',
+    'sway_tabs.cpp',
+    '../src/modules/sway/tab_tree.cpp',
     'taskbar_dnd.cpp',
     'fit_label.cpp',
     'icon_manager.cpp',

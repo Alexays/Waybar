@@ -126,6 +126,27 @@ swaymsg -q '[title="SMOKE-ONE"] kill'
 "${A11Y[@]}" --absent TASK:SMOKE-ONE || fail=1
 
 smoke::assert_clean_exit || fail=1
+
+# Test tabs separately so the taskbar and window title cannot satisfy these checks.
+swaymsg -q workspace SMOKE-TABS
+open_window TAB-FIRST
+swaymsg -q layout tabbed
+open_window TAB-SECOND
+echo '{"modules-left":["sway/tabs"]}' > "$cfg"
+smoke::launch_waybar "$cfg" "$DIR/style.css" 2
+smoke::assert_alive || fail=1
+"${A11Y[@]}" TAB-FIRST TAB-SECOND || fail=1
+swaymsg -q layout splith
+swaymsg -q -t send_tick
+"${A11Y[@]}" --absent TAB-FIRST TAB-SECOND || fail=1
+swaymsg -q layout tabbed
+swaymsg -q -t send_tick
+"${A11Y[@]}" TAB-FIRST TAB-SECOND || fail=1
+swaymsg -q workspace SMOKE-EMPTY
+"${A11Y[@]}" --absent TAB-FIRST TAB-SECOND || fail=1
+swaymsg -q workspace SMOKE-TABS
+"${A11Y[@]}" TAB-FIRST TAB-SECOND || fail=1
+smoke::assert_clean_exit || fail=1
 cleanup
 echo "::endgroup::"
 
