@@ -91,15 +91,18 @@ class SleeperThread {
              !do_run_.load(std::memory_order_relaxed);
     });
 
+    const auto awake = [this] {
+      return signal_.load(std::memory_order_relaxed) || !do_run_.load(std::memory_order_relaxed);
+    };
     constexpr auto max_time_point = std::chrono::steady_clock::time_point::max();
-    auto wait_end = max_time_point;
     auto now = std::chrono::steady_clock::now();
     if (now < max_time_point - dur) {
-      wait_end = now + dur;
+      return condvar_.wait_until(lk, now + dur, awake);
     }
-    return condvar_.wait_until(lk, wait_end, [this] {
-      return signal_.load(std::memory_order_relaxed) || !do_run_.load(std::memory_order_relaxed);
-    });
+    // No deadline ("once"). wait_until(max_time_point) would busy-loop with the mutex held on musl,
+    // where libstdc++ converts the deadline to the system clock and overflows.
+    condvar_.wait(lk, awake);
+    return true;
   }
 
   auto sleep_until(
