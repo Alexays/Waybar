@@ -29,7 +29,7 @@ DBUS=(upower power-profiles-daemon bluetooth wwan mpris systemd-failed-units gam
 
 # Need a specific compositor / its IPC to produce output. ipc.sh runs the
 # hyprland, niri, mango, umbriel and wayfire ones against fake IPC servers.
-COMPOSITOR=(sway/language sway/mode sway/scratchpad sway/window sway/workspaces
+COMPOSITOR=(sway/language sway/mode sway/scratchpad sway/tabs sway/window sway/workspaces
             hyprland/language hyprland/submap hyprland/window hyprland/windowcount hyprland/workspaces
             river/layout river/mode river/tags river/window
             niri/language niri/window niri/workspaces
