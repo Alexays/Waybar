@@ -219,6 +219,37 @@ smoke::assert_clean || fail=1
 kill "$WAYBAR_PID" 2>/dev/null || true; sleep 1
 echo "::endgroup::"
 
+# --- 5b) exec-on-event runs exec again after the event command (#1681) ----
+echo "::group::exec-on-event"
+EVENT_DIR="$(mktemp -d)"
+cfg5b="$(mktemp --suffix=.json)"
+for kind in custom custom-graph; do
+    echo old > "$EVENT_DIR/state"
+    : > "$EVENT_DIR/log"
+    # on-update runs after every exec: its exit must not start another one
+    cat > "$cfg5b" <<EOF
+{
+  "layer": "top", "position": "top", "height": 30,
+  "modules-center": ["$kind/event"],
+  "$kind/event": {
+    "exec": "tee -a $EVENT_DIR/log < $EVENT_DIR/state", "interval": "once",
+    "format": "EXEC-ON-EVENT-TARGET {}", "on-update": "true",
+    "on-click": "sleep 1; echo click > $EVENT_DIR/state",
+    "on-scroll-up": "sleep 1; echo scroll > $EVENT_DIR/state"
+  }
+}
+EOF
+    smoke::launch_waybar "$cfg5b" "$DIR/style.css" 4
+    smoke::assert_alive || fail=1
+    pointer "$CX"; sleep 3
+    pointer "$CX" up; sleep 3
+    expect_log "$EVENT_DIR/log" "old old click click scroll" \
+        "$kind: exec ran at the event and after its command" || fail=1
+    smoke::assert_clean || fail=1
+    kill "$WAYBAR_PID" 2>/dev/null || true; sleep 1
+done
+echo "::endgroup::"
+
 # --- 6) menu popup and its action ----------------------------------------
 echo "::group::menu"
 MENU_LOG="$(mktemp)"

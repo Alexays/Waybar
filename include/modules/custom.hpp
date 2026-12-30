@@ -32,6 +32,7 @@ class Custom : public AIconLabel {
   void parseOutputRaw();
   void parseOutputJson();
   void handleEvent();
+  void onEventCommandExit() override { handleEvent(); }
   void setOutput(util::command::res output);
   bool handleScroll(GdkEventScroll* e) override;
   bool handleToggle(GdkEventButton* const& e) override;

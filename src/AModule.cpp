@@ -14,10 +14,11 @@ namespace waybar {
 
 // Once main.cpp has reaped a child and dropped it from reap, its pid may be reused by an unrelated
 // process, so it must not be signalled any more.
-static void forgetReapedChildren(std::vector<int>& pids) {
+// Returns the number of pids forgotten.
+static size_t forgetReapedChildren(std::vector<int>& pids) {
   std::lock_guard<std::mutex> lock(reap_mtx);
-  std::erase_if(pids,
-                [](int pid) { return std::find(reap.cbegin(), reap.cend(), pid) == reap.cend(); });
+  return std::erase_if(
+      pids, [](int pid) { return std::find(reap.cbegin(), reap.cend(), pid) == reap.cend(); });
 }
 
 AModule::AModule(const Json::Value& config, const std::string& name, const std::string& id,
@@ -131,6 +132,22 @@ auto AModule::update() -> void {
   }
   signal_updated.emit(this);
 }
+
+void AModule::runEventCommand(const std::string& cmd) {
+  forgetReapedChildren(pid_children_);
+  const auto pid = util::command::forkExec(cmd);
+  if (pid > 0) {
+    pid_children_.push_back(pid);
+    pid_events_.push_back(pid);
+  }
+}
+
+void AModule::handleReapedChildren() {
+  if (forgetReapedChildren(pid_events_) > 0) {
+    onEventCommandExit();
+  }
+}
+
 // Get mapping between event name and module action name
 // Then call overridden doAction in order to call appropriate module action
 auto AModule::doAction(const std::string& name) -> void {
@@ -281,8 +298,7 @@ bool AModule::handleUserEvent(GdkEventButton* const& e) {
         cmd = format;
       }
     }
-    forgetReapedChildren(pid_children_);
-    pid_children_.push_back(util::command::forkExec(cmd));
+    runEventCommand(cmd);
   }
   dp.emit();
   return handled;
@@ -367,8 +383,7 @@ bool AModule::handleScroll(GdkEventScroll* e) {
   this->AModule::doAction(eventName);
   // Second call user scripts
   if (config_[eventName].isString()) {
-    forgetReapedChildren(pid_children_);
-    pid_children_.push_back(util::command::forkExec(config_[eventName].asString()));
+    runEventCommand(config_[eventName].asString());
   }
 
   dp.emit();

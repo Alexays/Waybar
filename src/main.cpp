@@ -164,8 +164,9 @@ static void handleSignalMainThread(int signum, bool& reload) {
       reload = false;
       waybar::Client::inst()->reset();
       break;
-    case SIGCHLD:
+    case SIGCHLD: {
       spdlog::debug("Received SIGCHLD in signalThread");
+      bool reaped = false;
       {
         std::lock_guard<std::mutex> lock(reap_mtx);
         for (auto it = reap.begin(); it != reap.end();) {
@@ -174,12 +175,19 @@ static void handleSignalMainThread(int signum, bool& reload) {
           if (ret == *it || (ret == -1 && errno == ECHILD)) {
             spdlog::debug("Reaped child with PID: {}", *it);
             it = reap.erase(it);
+            reaped = true;
           } else {
             ++it;
           }
         }
       }
+      if (reaped) {
+        for (auto& bar : waybar::Client::inst()->bars) {
+          bar->handleReapedChildren();
+        }
+      }
       break;
+    }
     default:
       spdlog::debug("Received signal with number {}, but not handling", signum);
       break;
