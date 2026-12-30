@@ -34,6 +34,11 @@ if libnl.found() and libnlgen.found()
   test_src += files('netlink.cpp', '../../src/util/netlink.cpp')
 endif
 
+if libpulse.found()
+  test_dep += libpulse
+  test_src += files('audio_volume.cpp')
+endif
+
 if tz_dep.found()
   test_dep += tz_dep
   test_src += files('date.cpp')

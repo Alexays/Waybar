@@ -15,6 +15,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "util/audio_volume.hpp"
+
 namespace waybar::util {
 
 // Retrying at once turns a persistent failure (a server dropping every connection, a reply
@@ -437,7 +439,7 @@ void AudioBackend::changeVolume(uint16_t volume, uint16_t min_volume, uint16_t m
 
   // Set the volume safely
   volume = std::clamp(volume, min_volume, max_volume);
-  pa_volume_t vol = volume * (static_cast<double>(PA_VOLUME_NORM) / 100);
+  pa_volume_t vol = percent_to_volume(volume);
 
   // Set all channels to the same volume manually to avoid pa_cvolume_set
   for (uint8_t i = 0; i < pa_volume.channels; i++) {
@@ -489,8 +491,7 @@ void AudioBackend::changeVolume(ChangeType change_type, double step, uint16_t ma
     spdlog::debug("Using default volume structure ({} channels)", pa_volume.channels);
 
     // Initialize all channels to current volume level
-    double volume_tick = static_cast<double>(PA_VOLUME_NORM) / 100;
-    pa_volume_t vol = current_volume * volume_tick;
+    pa_volume_t vol = percent_to_volume(current_volume);
     for (uint8_t i = 0; i < pa_volume.channels; i++) {
       pa_volume.values[i] = vol;
     }
@@ -511,33 +512,23 @@ void AudioBackend::changeVolume(ChangeType change_type, double step, uint16_t ma
   }
 
   // Calculate volume change
-  double volume_tick = static_cast<double>(PA_VOLUME_NORM) / 100;
-  pa_volume_t change;
   max_volume = std::min(max_volume, static_cast<uint16_t>(PA_VOLUME_UI_MAX));
 
   if (change_type == ChangeType::Increase && current_volume < max_volume) {
     // Calculate how much to increase
-    if (current_volume + step > max_volume) {
-      change = round((max_volume - current_volume) * volume_tick);
-    } else {
-      change = round(step * volume_tick);
-    }
+    step = std::min<double>(step, max_volume - current_volume);
 
     // Manually increase each channel's volume
     for (uint8_t i = 0; i < pa_volume.channels; i++) {
-      pa_volume.values[i] = std::min(pa_volume.values[i] + change, PA_VOLUME_MAX);
+      pa_volume.values[i] = step_volume(pa_volume.values[i], step);
     }
   } else if (change_type == ChangeType::Decrease && current_volume > 0) {
     // Calculate how much to decrease
-    if (current_volume - step < 0) {
-      change = round(current_volume * volume_tick);
-    } else {
-      change = round(step * volume_tick);
-    }
+    step = std::min<double>(step, current_volume);
 
     // Manually decrease each channel's volume
     for (uint8_t i = 0; i < pa_volume.channels; i++) {
-      pa_volume.values[i] = (pa_volume.values[i] > change) ? (pa_volume.values[i] - change) : 0;
+      pa_volume.values[i] = step_volume(pa_volume.values[i], -step);
     }
   } else {
     // No change needed
