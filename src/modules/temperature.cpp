@@ -1,5 +1,7 @@
 #include "modules/temperature.hpp"
 
+#include <spdlog/spdlog.h>
+
 #include <filesystem>
 #include <optional>
 #include <stdexcept>
@@ -7,6 +9,23 @@
 
 #if defined(__FreeBSD__)
 #include <sys/sysctl.h>
+#endif
+
+#if !defined(__FreeBSD__)
+namespace {
+
+std::optional<std::filesystem::path> find_hwmon_by_name(const std::string& name) {
+  for (const auto& entry : std::filesystem::directory_iterator("/sys/class/hwmon")) {
+    std::ifstream f(entry.path() / "name");
+    std::string hwname;
+    if (f >> hwname && hwname == name) {
+      return entry.path();
+    }
+  }
+  return std::nullopt;
+}
+
+}  // namespace
 #endif
 
 waybar::modules::Temperature::Temperature(const std::string& id, const Json::Value& config)
@@ -48,17 +67,6 @@ waybar::modules::Temperature::Temperature(const std::string& id, const Json::Val
     }
     if (file_path_.empty()) throw std::runtime_error("Could not find hwmon by name " + name);
   }
-
-  auto find_hwmon_by_name = [](const std::string& name) -> std::optional<std::filesystem::path> {
-    for (const auto& entry : std::filesystem::directory_iterator("/sys/class/hwmon")) {
-      std::ifstream f(entry.path() / "name");
-      std::string hwname;
-      if (f >> hwname && hwname == name) {
-        return entry.path();
-      }
-    }
-    return std::nullopt;
-  };
 
   // ensure either hwmon-name OR old paths are used, not both
   if (config_["hwmon-name"].isString() &&
@@ -155,10 +163,13 @@ auto waybar::modules::Temperature::update() -> void {
   event_box_.show();
 
   auto max_temp = config_["critical-threshold"].isInt() ? config_["critical-threshold"].asInt() : 0;
-  updateLabelAndTooltip(format, "{temperatureC}°C", fmt::arg("temperatureC", temperature_c),
-                        fmt::arg("temperatureF", temperature_f),
-                        fmt::arg("temperatureK", temperature_k),
-                        fmt::arg("icon", getIcon(temperature_c, "", max_temp)));
+  auto fan_speed = getFanSpeed();
+  updateLabelAndTooltip(
+      format, fan_speed ? "{temperatureC}°C\n{rpm} RPM" : "{temperatureC}°C",
+      fmt::arg("temperatureC", temperature_c), fmt::arg("temperatureF", temperature_f),
+      fmt::arg("temperatureK", temperature_k),
+      fmt::arg("icon", getIcon(temperature_c, "", max_temp)),
+      fmt::arg("rpm", fan_speed ? std::to_string(*fan_speed) : std::string("N/A")));
   // Call parent update
   ALabel::update();
 }
@@ -198,6 +209,36 @@ float waybar::modules::Temperature::getTemperature() {
   auto temperature_c = std::strtol(line.c_str(), nullptr, 10) / 1000.0;
   return temperature_c;
 #endif
+}
+
+std::optional<int> waybar::modules::Temperature::getFanSpeed() {
+#if !defined(__FreeBSD__)
+  if (!config_["fan-hwmon-name"].isString() || !config_["fan-input-filename"].isString()) {
+    return std::nullopt;
+  }
+
+  // Looked up on demand: the fan driver may be loaded after the bar starts, or be reloaded under
+  // another hwmon number.
+  if (fan_path_.empty()) {
+    try {
+      if (auto hwmon = find_hwmon_by_name(config_["fan-hwmon-name"].asString())) {
+        fan_path_ = (*hwmon / config_["fan-input-filename"].asString()).string();
+      }
+    } catch (const std::filesystem::filesystem_error& e) {
+      spdlog::debug("temperature: fan lookup failed: {}", e.what());
+    }
+  }
+
+  std::ifstream fan(fan_path_);
+  int rpm;
+  if (fan >> rpm) {
+    return rpm;
+  }
+
+  spdlog::debug("temperature: can't read fan speed from '{}'", fan_path_);
+  fan_path_.clear();
+#endif
+  return std::nullopt;
 }
 
 bool waybar::modules::Temperature::isWarning(uint16_t temperature_c) {

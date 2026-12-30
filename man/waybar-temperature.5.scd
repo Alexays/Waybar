@@ -42,6 +42,16 @@ Addressed by *temperature*
 	The substring to search for in */sys/class/hwmon/hwmonX/name* (where hwmonX is any folder in */sys/class/hwmon/*).
 	Waybar will search for every directory in */sys/class/hwmon/* and uses the directory in which the *name* matches *hwmon-by-name*.
 
+*fan-hwmon-name*: ++
+	typeof: string ++
+	Select the hwmon device to read a fan speed from by its name (from /sys/class/hwmon/\*/name), e.g. *dell_smm*.
+	It can differ from the device used for the temperature. Requires *fan-input-filename* to be set.
+	Not supported on FreeBSD.
+
+*fan-input-filename*: ++
+	typeof: string ++
+	The fan speed filename in the *fan-hwmon-name* device, e.g. *fan1_input*
+
 *warning-threshold*: ++
 	typeof: integer ++
 	The threshold before it is considered warning (Celsius).
@@ -80,7 +90,7 @@ Addressed by *temperature*
 
 *tooltip-format*: ++
 	typeof: string  ++
-	default: {temperatureC}°C ++
+	default: {temperatureC}°C, followed by {rpm} RPM on a second line when a fan speed is available ++
 	The format for the tooltip
 
 *rotate*: ++
@@ -164,6 +174,8 @@ Addressed by *temperature*
 
 *{icon}*: Icon, as selected from *format-icons* based on the current temperature.
 
+*{rpm}*: Fan speed in RPM, or *N/A* if no fan is configured or its speed cannot be read.
+
 # EXAMPLES
 
 ```
@@ -173,6 +185,16 @@ Addressed by *temperature*
 	// "critical-threshold": 80,
 	// "format-critical": "{temperatureC}°C ",
 	"format": "{temperatureC}°C "
+}
+```
+
+```
+"temperature": {
+	"hwmon-name": "coretemp",
+	"input-filename": "temp1_input",
+	"fan-hwmon-name": "dell_smm",
+	"fan-input-filename": "fan1_input",
+	"tooltip-format": "CPU: {temperatureC}°C\\nFan: {rpm} RPM"
 }
 ```
 
