@@ -70,7 +70,7 @@ cat > "$cfg1" <<EOF
 {
   "layer": "top", "position": "top", "height": 30,
   "modules-center": ["custom/btn"],
-  "custom/btn": { "exec": "echo CLICK ME", "interval": "once", "on-click": "touch $SENTINEL" }
+  "custom/btn": { "exec": "echo CLICK ME", "interval": "once", "on-click": "echo \$WAYBAR_OUTPUT_NAME > $SENTINEL" }
 }
 EOF
 smoke::launch_waybar "$cfg1" "$DIR/style.css" 4
@@ -83,6 +83,8 @@ if [ -f "$SENTINEL" ]; then
 else
     echo "::error::on-click did not fire — sentinel missing"; fail=1
 fi
+expect_log "$SENTINEL" "$(swaymsg -t get_outputs | jq -r '.[0].name')" \
+    "on-click got the output in WAYBAR_OUTPUT_NAME" || fail=1
 kill "$WAYBAR_PID" 2>/dev/null || true; sleep 1
 echo "::endgroup::"
 

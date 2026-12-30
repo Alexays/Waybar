@@ -127,7 +127,8 @@ auto AModule::update() -> void {
   // Run user-provided update handler if configured
   if (config_["on-update"].isString()) {
     forgetReapedChildren(pid_children_);
-    pid_children_.push_back(util::command::forkExec(config_["on-update"].asString()));
+    pid_children_.push_back(
+        util::command::forkExec(config_["on-update"].asString(), bar_output_name_));
   }
   signal_updated.emit(this);
 }
@@ -282,7 +283,7 @@ bool AModule::handleUserEvent(GdkEventButton* const& e) {
       }
     }
     forgetReapedChildren(pid_children_);
-    pid_children_.push_back(util::command::forkExec(cmd));
+    pid_children_.push_back(util::command::forkExec(cmd, bar_output_name_));
   }
   dp.emit();
   return handled;
@@ -368,7 +369,8 @@ bool AModule::handleScroll(GdkEventScroll* e) {
   // Second call user scripts
   if (config_[eventName].isString()) {
     forgetReapedChildren(pid_children_);
-    pid_children_.push_back(util::command::forkExec(config_[eventName].asString()));
+    pid_children_.push_back(
+        util::command::forkExec(config_[eventName].asString(), bar_output_name_));
   }
 
   dp.emit();

@@ -208,7 +208,8 @@ View all valid format options in *strftime(3)* or have a look https://en.cpprefe
 |[ *shift_reset*
 :[ Reset the calendar shift back to the current month/year
 |[ *exec <cmd>*
-:[ Execute the specified command
+:[ Execute the specified command, with *WAYBAR_OUTPUT_NAME* set to the name of the output (monitor)
+   the bar is displayed on
 
 # FORMAT REPLACEMENTS
 
