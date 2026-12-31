@@ -96,7 +96,7 @@ auto Window::update() -> void {
   if (focused_) {
     image_.show();
   } else {
-    image_.hide();
+    updateAppIconName("", "");
   }
 
   setClass("empty", workspace_.windows == 0);

@@ -154,6 +154,10 @@ void AAppIconLabel::updateAppIcon() {
   if (update_app_icon_ || (!iconEnabled() && image_.get_visible())) {
     update_app_icon_ = false;
     if (app_icon_name_.empty()) {
+      app_icon_name_ = config_["fallback-icon"].asString();
+    }
+
+    if (app_icon_name_.empty()) {
       image_.set_visible(false);
     } else if (app_icon_name_.front() == '/') {
       try {
