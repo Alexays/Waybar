@@ -3,11 +3,11 @@
 default: build
 
 build:
-	meson setup build
+	meson setup build -Drfkill=enabled
 	ninja -C build
 
 build-debug:
-	meson setup build --buildtype=debug
+	meson setup build --buildtype=debug -Drfkill=enabled
 	ninja -C build
 
 install: build
