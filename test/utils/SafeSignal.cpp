@@ -7,6 +7,8 @@
 #else
 #include <catch2/catch.hpp>
 #endif
+#include <atomic>
+#include <mutex>
 #include <thread>
 #include <type_traits>
 #include <vector>
@@ -171,4 +173,130 @@ TEST_CASE_METHOD(GlibTestsFixture, "SafeSignal queue stays bounded under burst l
   REQUIRE_FALSE(received.empty());
   REQUIRE(received.back() == NUM_EVENTS);
   REQUIRE(received.front() == NUM_EVENTS - static_cast<int>(received.size()) + 1);
+}
+
+// A burst must not fill the dispatcher pipe that only the main loop drains.
+TEST_CASE_METHOD(GlibTestsFixture, "SafeSignal burst does not block the emitters",
+                 "[signal][thread][util]") {
+  // More notifications than the pipe holds.
+  constexpr int NUM_EVENTS = 10000;
+  int last_value = 0;
+  int updates = 0;
+
+  SafeSignal<int> test_signal;
+  util::CoalescingDispatcher dp;
+
+  setTimeout(5000);
+
+  test_signal.connect([&](auto value) {
+    last_value = value;
+    dp.emit();
+  });
+  dp.connect([&]() { ++updates; });
+
+  run([&]() {
+    std::thread producer([&]() {
+      for (int i = 1; i <= NUM_EVENTS; ++i) {
+        test_signal.emit(i);
+      }
+    });
+    producer.join();
+
+    Glib::signal_timeout().connect_once([this]() { this->quit(); }, 50);
+  });
+
+  REQUIRE(last_value == NUM_EVENTS);
+  REQUIRE(updates == 1);
+}
+
+// Emits on a dispatcher created pending never reach the pipe; dispatchPending() runs them once.
+TEST_CASE_METHOD(GlibTestsFixture, "CoalescingDispatcher created pending defers to its owner",
+                 "[signal][thread][util]") {
+  int updates = 0;
+  util::CoalescingDispatcher dp{true};
+
+  setTimeout(5000);
+
+  dp.connect([&]() { ++updates; });
+
+  run([&]() {
+    std::thread producer([&]() {
+      for (int i = 0; i < 10000; ++i) {
+        dp.emit();
+      }
+    });
+    producer.join();
+
+    Glib::signal_timeout().connect_once(
+        [&]() {
+          REQUIRE(updates == 0);
+          dp.dispatchPending();
+          dp.dispatchPending();
+          REQUIRE(updates == 1);
+          dp.emit();
+          Glib::signal_timeout().connect_once([this]() { this->quit(); }, 50);
+        },
+        50);
+  });
+
+  REQUIRE(updates == 2);
+}
+
+// Concurrent worker threads updating mutex-protected state and emitting CoalescingDispatcher
+// outside the mutex must deliver the latest state without lock-order contention or races (#5395).
+TEST_CASE_METHOD(GlibTestsFixture, "CoalescingDispatcher concurrent worker updates outside mutex",
+                 "[signal][thread][util]") {
+  constexpr int NUM_WORKERS = 4;
+  constexpr int WORKER_TICKS = 1000;
+
+  std::mutex mtx;
+  int shared_state = 0;
+  int observed_state = 0;
+  std::atomic<int> finished_workers{0};
+
+  util::CoalescingDispatcher dp;
+
+  setTimeout(5000);
+
+  dp.connect([&]() {
+    std::scoped_lock lock(mtx);
+    observed_state = shared_state;
+  });
+
+  std::vector<std::thread> workers;
+
+  run([&]() {
+    for (int w = 0; w < NUM_WORKERS; ++w) {
+      workers.emplace_back([&]() {
+        for (int i = 0; i < WORKER_TICKS; ++i) {
+          bool emit_pending = false;
+          {
+            std::scoped_lock lock(mtx);
+            ++shared_state;
+            emit_pending = true;
+          }
+          if (emit_pending) {
+            dp.emit();
+          }
+        }
+        finished_workers.fetch_add(1);
+      });
+    }
+
+    Glib::signal_timeout().connect(
+        [&]() {
+          if (finished_workers.load() < NUM_WORKERS) {
+            return true;
+          }
+          dp.emit();
+          Glib::signal_timeout().connect_once([this]() { this->quit(); }, 20);
+          return false;
+        },
+        10);
+  });
+
+  for (auto& t : workers) {
+    t.join();
+  }
+  REQUIRE(observed_state == NUM_WORKERS * WORKER_TICKS);
 }
